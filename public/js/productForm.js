@@ -2,7 +2,6 @@
 const AppState = {
   presets: [],
   angles: [],
-  anglePhotoIndex: [], // angles[i]에 대응하는 UploadState.productFiles의 인덱스 (사진은 프리셋에 저장되지 않음)
   currentPresetId: null,
 };
 
@@ -36,7 +35,6 @@ function fillForm(preset) {
   el("f_extraNotes").value = preset.extraNotes || "";
   el("f_aspectRatio").value = preset.aspectRatio || "9:16";
   AppState.angles = preset.angles ? [...preset.angles] : [];
-  AppState.anglePhotoIndex = AppState.angles.map(() => null); // 사진은 세션마다 새로 지정
   AppState.currentPresetId = preset.id || null;
   renderAngleList();
 }
@@ -76,40 +74,18 @@ function clearForm() {
 function renderAngleList() {
   const ul = el("angleList");
   ul.innerHTML = "";
-  const files = (typeof UploadState !== "undefined" && UploadState.productFiles) || [];
-
   AppState.angles.forEach((angle, i) => {
     const li = document.createElement("li");
     li.innerHTML = `<span><span class="tag">#${i + 1}</span>${angle}</span>`;
-
-    const photoSelect = document.createElement("select");
-    photoSelect.className = "angle-photo-select";
-    const emptyOpt = document.createElement("option");
-    emptyOpt.value = "";
-    emptyOpt.textContent = files.length ? "이 앵글의 실제 제품 사진 선택" : "먼저 사진을 업로드하세요";
-    photoSelect.appendChild(emptyOpt);
-    files.forEach((f, fi) => {
-      const opt = document.createElement("option");
-      opt.value = String(fi);
-      opt.textContent = f.name;
-      photoSelect.appendChild(opt);
-    });
-    const current = AppState.anglePhotoIndex[i];
-    photoSelect.value = current === null || current === undefined ? "" : String(current);
-    photoSelect.onchange = (e) => {
-      AppState.anglePhotoIndex[i] = e.target.value === "" ? null : Number(e.target.value);
-    };
 
     const removeBtn = document.createElement("button");
     removeBtn.textContent = "삭제";
     removeBtn.type = "button";
     removeBtn.onclick = () => {
       AppState.angles.splice(i, 1);
-      AppState.anglePhotoIndex.splice(i, 1);
       renderAngleList();
     };
 
-    li.appendChild(photoSelect);
     li.appendChild(removeBtn);
     ul.appendChild(li);
   });
@@ -163,7 +139,6 @@ function initProductForm() {
     const val = input.value.trim();
     if (!val) return;
     AppState.angles.push(val);
-    AppState.anglePhotoIndex.push(null);
     input.value = "";
     renderAngleList();
   });

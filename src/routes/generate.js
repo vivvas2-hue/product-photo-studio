@@ -4,9 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const { buildPrompt } = require("../promptBuilder");
-const { editImageWithMask } = require("../imageClient");
-const { buildProductMask } = require("../backgroundRemoval");
-const { analyzeReferenceSpace } = require("../spaceAnalyzer");
+const { editImage } = require("../imageClient");
 const { createJob, getJob, updateShot, setJobStatus } = require("../jobStore");
 
 const router = express.Router();
@@ -17,7 +15,7 @@ const OUTPUT_DIR = path.join(__dirname, "..", "..", "outputs");
 router.post(
   "/generate",
   upload.fields([
-    { name: "anglePhotos", maxCount: 20 },
+    { name: "productPhotos", maxCount: 20 },
     { name: "referencePhoto", maxCount: 1 },
   ]),
   (req, res) => {
@@ -33,17 +31,15 @@ router.post(
       return res.status(400).json({ error: "앵글을 최소 1개 이상 지정하세요." });
     }
 
-    const anglePhotos = (req.files.anglePhotos || []).map((f) => ({
+    const productPhotos = (req.files.productPhotos || []).map((f) => ({
       buffer: f.buffer,
       filename: f.originalname,
       mimetype: f.mimetype,
     }));
     const referencePhoto = (req.files.referencePhoto || [])[0];
 
-    if (anglePhotos.length !== angles.length) {
-      return res.status(400).json({
-        error: `앵글(${angles.length}개)마다 실제 제품 사진이 1장씩 필요합니다. 받은 사진: ${anglePhotos.length}장`,
-      });
+    if (productPhotos.length === 0) {
+      return res.status(400).json({ error: "제품 사진을 최소 1장 이상 업로드하세요." });
     }
     if (!referencePhoto) {
       return res.status(400).json({ error: "레퍼런스 배경 사진을 업로드하세요." });
@@ -55,7 +51,7 @@ router.post(
 
     res.json({ jobId });
 
-    runJob(jobId, jobDir, preset, angles, anglePhotos, {
+    runJob(jobId, jobDir, preset, angles, productPhotos, {
       buffer: referencePhoto.buffer,
       filename: referencePhoto.originalname,
       mimetype: referencePhoto.mimetype,
@@ -63,35 +59,20 @@ router.post(
   }
 );
 
-async function runJob(jobId, jobDir, preset, angles, anglePhotos, referencePhoto) {
+async function runJob(jobId, jobDir, preset, angles, productPhotos, referencePhoto) {
   setJobStatus(jobId, "running");
 
-  let spaceDescription;
-  try {
-    spaceDescription = await analyzeReferenceSpace(referencePhoto);
-  } catch (err) {
-    console.error("[generate] reference analysis failed:", err.message);
-    angles.forEach((_, i) => updateShot(jobId, i, { status: "error", error: `레퍼런스 분석 실패: ${err.message}` }));
-    setJobStatus(jobId, "error");
-    return;
-  }
-
-  // 모든 앵글이 동일한 spaceDescription(고정 텍스트)만 참고하고 서로 의존하지 않으므로 완전 병렬 처리 가능
+  // 모든 앵글이 동일한 제품 사진들 + 레퍼런스 사진을 각자 독립적으로 참고하므로 완전 병렬 처리 가능
   await Promise.all(
     angles.map(async (angle, i) => {
       updateShot(jobId, i, { status: "running" });
       try {
-        const photo = anglePhotos[i];
-        const maskBuffer = await buildProductMask(photo.buffer, photo.mimetype);
-        const prompt = buildPrompt(preset, spaceDescription, angle);
+        const prompt = buildPrompt(preset, angle);
 
-        const resultBuffer = await editImageWithMask({
+        const resultBuffer = await editImage({
           prompt,
           aspectRatio: preset.aspectRatio,
-          imageBuffer: photo.buffer,
-          imageFilename: photo.filename,
-          imageMimetype: photo.mimetype,
-          maskBuffer,
+          buffers: [...productPhotos, referencePhoto],
         });
 
         const filename = `${i + 1}.png`;

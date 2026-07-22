@@ -1,30 +1,38 @@
-// 프리셋 필드 + 공간 묘사(레퍼런스 분석 결과) + 앵글 정보로 배경 인페인팅 프롬프트를 만든다.
-// 제품 영역은 마스크로 보존되므로, 이 프롬프트는 "배경을 어떻게 채울지"에만 집중한다.
+// 프리셋 필드 + 앵글 정보로 프롬프트를 만든다.
+// 제품 사진들 + 레퍼런스 사진이 매 앵글마다 함께 참고 이미지로 첨부되므로,
+// 이 프롬프트는 "그 이미지들을 어떻게 취급할지"에 대한 규칙에 집중한다.
 
 function buildFixedProductRules(preset) {
   return [
-    `- 마스크로 가려지지 않은(불투명) 제품 영역은 절대 다시 그리지 말고 원본 그대로 둔다.`,
+    `- 첨부된 제품 사진들과 형태·비율·색상·재질·질감·마감 디테일을 최대한 동일하게, 마치 그 사진에서 오려 붙인 것처럼 정확하게 재현한다.`,
     `- ${preset.itemsDetail}`,
     `- 치수/사이즈 규칙: ${preset.fixedDimensions}`,
     `- 재질/디테일 규칙: ${preset.materialDetails}`,
     `- 수량/배치 규칙: ${preset.quantityConstraints}`,
+    `- 절대 다른 디자인이나 비슷한 다른 제품으로 대체하지 않는다.`,
   ].filter(Boolean).join("\n");
 }
 
-function buildPrompt(preset, spaceDescription, angleLabel) {
+function buildBackgroundRules(preset) {
+  return [
+    `- 레퍼런스 사진은 분위기, 톤, 조명, 건축 구조(벽/창문/바닥/천장 형태)를 참고하는 용도다.`,
+    `- 레퍼런스 사진 속 대형 소품(가구, 오브젝트 등, 제품 자체는 제외)은 그대로 복제하지 말고 반드시 다른 소품으로 새롭게 구성한다.`,
+    `- 전체 분위기: ${preset.moodStyle}`,
+    `- ${preset.extraNotes || ""}`.trim(),
+  ].filter(Boolean).join("\n");
+}
+
+function buildPrompt(preset, angleLabel) {
   return `
-[제품 - 절대 변경 금지, 마스크로 보존됨]
+[제품 - 절대 변경 금지]
 ${buildFixedProductRules(preset)}
 
-[배경 - 마스크의 투명(편집) 영역에만 그려넣을 내용]
-${spaceDescription}
-
-전체 분위기 보충: ${preset.moodStyle}
-${preset.extraNotes || ""}
+[배경 규칙]
+${buildBackgroundRules(preset)}
 
 [이번 컷의 카메라 앵글]
 ${angleLabel}
-이 사진은 같은 세트의 다른 컷들과 "완전히 동일한 공간"이라는 전제로 만든다. 위 공간 묘사에 나온 소품·톤·구조를 그대로 재현하고, 카메라 각도만 이번 앵글에 맞게 표현한다.
+이 사진은 같은 세트의 다른 컷들과 "완전히 동일한 공간"이라는 전제로 만든다. 소품·톤·구조는 그대로 유지하고 카메라 각도만 이번 앵글에 맞게 바꾼다.
 
 출력 비율: ${preset.aspectRatio}
 `.trim();

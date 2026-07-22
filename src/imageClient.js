@@ -14,19 +14,18 @@ function getClient() {
   return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 }
 
-// 제품 사진 1장 + 마스크(제품 영역=보존, 배경 영역=편집)로 배경만 새로 그린다.
-// 마스크로 가려진(불투명) 제품 픽셀은 전혀 다시 그려지지 않으므로 디테일이 100% 그대로 유지된다.
-async function editImageWithMask({ prompt, aspectRatio, imageBuffer, imageFilename, imageMimetype, maskBuffer }) {
+// 제품 사진들 + 레퍼런스 사진을 함께 참고 이미지로 넣어 새 앵글의 컷을 만든다.
+async function editImage({ prompt, aspectRatio, buffers }) {
   const client = getClient();
   const size = SIZE_BY_ASPECT[aspectRatio] || "1024x1536";
 
-  const imageFile = await toFile(imageBuffer, imageFilename, { type: imageMimetype });
-  const maskFile = await toFile(maskBuffer, "mask.png", { type: "image/png" });
+  const imageFiles = await Promise.all(
+    buffers.map((b) => toFile(b.buffer, b.filename, { type: b.mimetype }))
+  );
 
   const result = await client.images.edit({
     model: "gpt-image-1",
-    image: imageFile,
-    mask: maskFile,
+    image: imageFiles,
     prompt,
     size,
     quality: "high",
@@ -36,4 +35,4 @@ async function editImageWithMask({ prompt, aspectRatio, imageBuffer, imageFilena
   return Buffer.from(b64, "base64");
 }
 
-module.exports = { editImageWithMask, SIZE_BY_ASPECT };
+module.exports = { editImage, SIZE_BY_ASPECT };
