@@ -39,6 +39,16 @@ function fillForm(preset) {
   renderAngleList();
 }
 
+// AI 분석 결과로 프리셋 필드만 채운다 (이름/앵글/비율은 건드리지 않음, 기존 값은 필요시 직접 수정)
+function applyAnalyzedFields(fields) {
+  if (fields.productType) el("f_productType").value = fields.productType;
+  if (fields.itemsDetail) el("f_itemsDetail").value = fields.itemsDetail;
+  if (fields.materialDetails) el("f_materialDetails").value = fields.materialDetails;
+  if (fields.quantityConstraints) el("f_quantityConstraints").value = fields.quantityConstraints;
+  if (fields.moodStyle) el("f_moodStyle").value = fields.moodStyle;
+  if (fields.fixedDimensions) el("f_fixedDimensions").value = fields.fixedDimensions;
+}
+
 function clearForm() {
   fillForm({
     name: "",

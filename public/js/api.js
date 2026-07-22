@@ -32,4 +32,12 @@ const Api = {
     const r = await fetch(`/api/generate/${jobId}/status`);
     return r.json();
   },
+  async analyzeProduct(formData) {
+    const r = await fetch("/api/analyze-product", { method: "POST", body: formData });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({ error: "분석 실패" }));
+      throw new Error(err.error || "분석 실패");
+    }
+    return r.json();
+  },
 };

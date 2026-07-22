@@ -14,9 +14,30 @@
 
 <main>
 
-  <!-- 1. 제품 프리셋 -->
+  <!-- 1. 사진 업로드 + AI 자동 분석 -->
+  <section class="card" id="section-upload">
+    <h2>1. 사진 업로드 → AI 자동 분석</h2>
+    <div class="grid2">
+      <label>제품 사진 (여러 각도, 최대 8장)
+        <input id="productPhotosInput" type="file" accept="image/*" multiple />
+      </label>
+      <label>레퍼런스 배경 사진 (1장)
+        <input id="referencePhotoInput" type="file" accept="image/*" />
+      </label>
+      <label class="span2">제품 스펙/설명 붙여넣기 (선택 — 정확한 치수는 사진만으로 알 수 없어서, 있으면 여기에 붙여넣어야 반영됩니다)
+        <textarea id="specTextInput" rows="2" placeholder="예: 식탁 가로 1800mm, 6인용"></textarea>
+      </label>
+    </div>
+    <div class="preview-grid" id="uploadPreview"></div>
+    <div class="row" style="margin-top: 12px;">
+      <button id="analyzeBtn" type="button" class="primary">AI로 아래 제품 정보 자동 채우기</button>
+      <span id="analyzeStatus" class="hint"></span>
+    </div>
+  </section>
+
+  <!-- 2. 제품 프리셋 (AI가 채우고, 필요하면 직접 수정) -->
   <section class="card" id="section-preset">
-    <h2>1. 제품 정보 (프리셋)</h2>
+    <h2>2. 제품 정보 (프리셋) — 자동 채움, 확인/수정만 하면 됨</h2>
     <div class="row">
       <label>저장된 프리셋
         <select id="presetSelect"></select>
@@ -61,29 +82,15 @@
     </div>
   </section>
 
-  <!-- 2. 앵글(구도) 목록 -->
+  <!-- 3. 앵글(구도) 목록 -->
   <section class="card" id="section-angles">
-    <h2>2. 촬영 앵글 (5장 이상)</h2>
+    <h2>3. 촬영 앵글 (5장 이상)</h2>
     <p class="hint">첫 번째 앵글이 "기준 공간"이 되고, 나머지는 그 공간을 유지한 채 각도만 바뀝니다.</p>
     <ul id="angleList" class="angle-list"></ul>
     <div class="row">
       <input id="newAngleInput" placeholder="예: 하이앵글 탑뷰" />
       <button id="addAngleBtn" type="button">앵글 추가</button>
     </div>
-  </section>
-
-  <!-- 3. 사진 업로드 -->
-  <section class="card" id="section-upload">
-    <h2>3. 사진 업로드</h2>
-    <div class="grid2">
-      <label>제품 사진 (여러 각도, 최대 8장)
-        <input id="productPhotosInput" type="file" accept="image/*" multiple />
-      </label>
-      <label>레퍼런스 배경 사진 (1장)
-        <input id="referencePhotoInput" type="file" accept="image/*" />
-      </label>
-    </div>
-    <div id="uploadPreview" class="preview-grid"></div>
   </section>
 
   <!-- 4. 생성 실행 -->

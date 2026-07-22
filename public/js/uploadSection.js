@@ -34,4 +34,31 @@ function initUploadSection() {
     UploadState.referenceFile = e.target.files[0] || null;
     renderUploadPreview();
   });
+
+  el("analyzeBtn").addEventListener("click", async () => {
+    if (UploadState.productFiles.length === 0) {
+      return alert("먼저 제품 사진을 업로드하세요.");
+    }
+    const status = el("analyzeStatus");
+    const btn = el("analyzeBtn");
+    btn.disabled = true;
+    status.textContent = "제품 사진 분석 중...";
+
+    const formData = new FormData();
+    UploadState.productFiles.forEach((f) => formData.append("productPhotos", f));
+    formData.append("specText", el("specTextInput").value.trim());
+
+    try {
+      const fields = await Api.analyzeProduct(formData);
+      applyAnalyzedFields(fields);
+      status.textContent = fields.fixedDimensions
+        ? "완료. 아래 내용을 확인해주세요."
+        : "완료. 치수는 사진만으로 알 수 없어 비어있습니다 — 직접 입력해주세요.";
+    } catch (err) {
+      status.textContent = "";
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 }
