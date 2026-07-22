@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>제품 사진 스튜디오</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="topbar">
+  <h1>제품 사진 스튜디오</h1>
+  <div id="apiKeyStatus" class="badge">API 키 확인 중...</div>
+</header>
+
+<main>
+
+  <!-- 1. 제품 프리셋 -->
+  <section class="card" id="section-preset">
+    <h2>1. 제품 정보 (프리셋)</h2>
+    <div class="row">
+      <label>저장된 프리셋
+        <select id="presetSelect"></select>
+      </label>
+      <button id="newPresetBtn" type="button">새 프리셋</button>
+      <button id="savePresetBtn" type="button">저장</button>
+      <button id="deletePresetBtn" type="button" class="danger">삭제</button>
+    </div>
+
+    <div class="grid2">
+      <label>프리셋 이름
+        <input id="f_name" placeholder="예: 식탁+의자 6인 세트" />
+      </label>
+      <label>제품 종류
+        <input id="f_productType" placeholder="예: 식탁과 의자" />
+      </label>
+      <label class="span2">구성/개수 디테일
+        <textarea id="f_itemsDetail" rows="2" placeholder="예: 6인용 식탁 세트 (식탁 1개 + 의자 6개)"></textarea>
+      </label>
+      <label class="span2">치수/사이즈 규칙 (절대 변경 금지)
+        <textarea id="f_fixedDimensions" rows="2" placeholder="예: 식탁 가로(폭) 1800mm, 사이즈 축소 금지"></textarea>
+      </label>
+      <label class="span2">재질/디테일 규칙 (절대 변경 금지)
+        <textarea id="f_materialDetails" rows="2" placeholder="예: 가죽 질감 유지, 박음질선 선명하게"></textarea>
+      </label>
+      <label class="span2">수량/배치 규칙
+        <textarea id="f_quantityConstraints" rows="2" placeholder="예: 의자 6개 고정"></textarea>
+      </label>
+      <label class="span2">배경/분위기 스타일
+        <textarea id="f_moodStyle" rows="2" placeholder="예: 미드톤 신축 아파트, 미니멀리즘, 식물 없음"></textarea>
+      </label>
+      <label class="span2">추가 참고사항
+        <textarea id="f_extraNotes" rows="2" placeholder="예: 공간 부족 시 배경 확장, 제품 크기는 축소 금지"></textarea>
+      </label>
+      <label>출력 비율
+        <select id="f_aspectRatio">
+          <option value="9:16">9:16 (세로, 근사치 2:3 생성 후 크롭)</option>
+          <option value="1:1">1:1</option>
+          <option value="16:9">16:9 (가로)</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <!-- 2. 앵글(구도) 목록 -->
+  <section class="card" id="section-angles">
+    <h2>2. 촬영 앵글 (5장 이상)</h2>
+    <p class="hint">첫 번째 앵글이 "기준 공간"이 되고, 나머지는 그 공간을 유지한 채 각도만 바뀝니다.</p>
+    <ul id="angleList" class="angle-list"></ul>
+    <div class="row">
+      <input id="newAngleInput" placeholder="예: 하이앵글 탑뷰" />
+      <button id="addAngleBtn" type="button">앵글 추가</button>
+    </div>
+  </section>
+
+  <!-- 3. 사진 업로드 -->
+  <section class="card" id="section-upload">
+    <h2>3. 사진 업로드</h2>
+    <div class="grid2">
+      <label>제품 사진 (여러 각도, 최대 8장)
+        <input id="productPhotosInput" type="file" accept="image/*" multiple />
+      </label>
+      <label>레퍼런스 배경 사진 (1장)
+        <input id="referencePhotoInput" type="file" accept="image/*" />
+      </label>
+    </div>
+    <div id="uploadPreview" class="preview-grid"></div>
+  </section>
+
+  <!-- 4. 생성 실행 -->
+  <section class="card" id="section-generate">
+    <h2>4. 생성</h2>
+    <button id="generateBtn" type="button" class="primary">5장 생성 시작</button>
+    <div id="progressList" class="progress-list"></div>
+  </section>
+
+  <!-- 5. 결과 갤러리 -->
+  <section class="card" id="section-gallery">
+    <h2>5. 결과 갤러리</h2>
+    <p class="hint">썸네일을 클릭하면 전체화면으로 볼 수 있습니다.</p>
+    <div id="gallery" class="gallery-grid"></div>
+  </section>
+
+</main>
+
+<!-- 전체화면 라이트박스 -->
+<div id="lightbox" class="lightbox hidden">
+  <button id="lightboxClose" class="lightbox-close">×</button>
+  <button id="lightboxPrev" class="lightbox-nav lightbox-prev">‹</button>
+  <img id="lightboxImg" src="" alt="" />
+  <button id="lightboxNext" class="lightbox-nav lightbox-next">›</button>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/productForm.js"></script>
+<script src="js/uploadSection.js"></script>
+<script src="js/generateSection.js"></script>
+<script src="js/gallery.js"></script>
+<script src="js/lightbox.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

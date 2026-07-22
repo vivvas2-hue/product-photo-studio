@@ -1,0 +1,136 @@
+// 섹션 1, 2: 제품 프리셋 폼 + 앵글 목록 관리
+const AppState = {
+  presets: [],
+  angles: [],
+  currentPresetId: null,
+};
+
+const el = (id) => document.getElementById(id);
+
+function collectPresetFromForm() {
+  return {
+    id: AppState.currentPresetId || `preset-${Date.now()}`,
+    name: el("f_name").value.trim(),
+    productType: el("f_productType").value.trim(),
+    itemsDetail: el("f_itemsDetail").value.trim(),
+    fixedDimensions: el("f_fixedDimensions").value.trim(),
+    materialDetails: el("f_materialDetails").value.trim(),
+    quantityConstraints: el("f_quantityConstraints").value.trim(),
+    moodStyle: el("f_moodStyle").value.trim(),
+    extraNotes: el("f_extraNotes").value.trim(),
+    aspectRatio: el("f_aspectRatio").value,
+    angles: [...AppState.angles],
+    numImages: AppState.angles.length,
+  };
+}
+
+function fillForm(preset) {
+  el("f_name").value = preset.name || "";
+  el("f_productType").value = preset.productType || "";
+  el("f_itemsDetail").value = preset.itemsDetail || "";
+  el("f_fixedDimensions").value = preset.fixedDimensions || "";
+  el("f_materialDetails").value = preset.materialDetails || "";
+  el("f_quantityConstraints").value = preset.quantityConstraints || "";
+  el("f_moodStyle").value = preset.moodStyle || "";
+  el("f_extraNotes").value = preset.extraNotes || "";
+  el("f_aspectRatio").value = preset.aspectRatio || "9:16";
+  AppState.angles = preset.angles ? [...preset.angles] : [];
+  AppState.currentPresetId = preset.id || null;
+  renderAngleList();
+}
+
+function clearForm() {
+  fillForm({
+    name: "",
+    productType: "",
+    itemsDetail: "",
+    fixedDimensions: "",
+    materialDetails: "",
+    quantityConstraints: "",
+    moodStyle: "",
+    extraNotes: "",
+    aspectRatio: "9:16",
+    angles: [
+      "정면 (Front)",
+      "측면 45도 (Side 45°)",
+      "반대측 45도 (Opposite Side 45°)",
+      "탑뷰/하이앵글 (Top-down)",
+      "로우앵글 클로즈업 (Close-up)",
+    ],
+  });
+  AppState.currentPresetId = null;
+}
+
+function renderAngleList() {
+  const ul = el("angleList");
+  ul.innerHTML = "";
+  AppState.angles.forEach((angle, i) => {
+    const li = document.createElement("li");
+    const tag = i === 0 ? "기준" : `#${i + 1}`;
+    li.innerHTML = `<span><span class="tag">${tag}</span>${angle}</span>`;
+    const removeBtn = document.createElement("button");
+    removeBtn.textContent = "삭제";
+    removeBtn.type = "button";
+    removeBtn.onclick = () => {
+      AppState.angles.splice(i, 1);
+      renderAngleList();
+    };
+    li.appendChild(removeBtn);
+    ul.appendChild(li);
+  });
+}
+
+async function loadPresetsIntoSelect(selectId = null) {
+  AppState.presets = await Api.listPresets();
+  const select = el("presetSelect");
+  select.innerHTML = "";
+  AppState.presets.forEach((p) => {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    select.appendChild(opt);
+  });
+  const target = selectId || (AppState.presets[0] && AppState.presets[0].id);
+  if (target) {
+    select.value = target;
+    const preset = AppState.presets.find((p) => p.id === target);
+    if (preset) fillForm(preset);
+  } else {
+    clearForm();
+  }
+}
+
+function initProductForm() {
+  el("presetSelect").addEventListener("change", (e) => {
+    const preset = AppState.presets.find((p) => p.id === e.target.value);
+    if (preset) fillForm(preset);
+  });
+
+  el("newPresetBtn").addEventListener("click", () => clearForm());
+
+  el("savePresetBtn").addEventListener("click", async () => {
+    const preset = collectPresetFromForm();
+    if (!preset.name) return alert("프리셋 이름을 입력하세요.");
+    await Api.savePreset(preset);
+    await loadPresetsIntoSelect(preset.id);
+    alert("저장되었습니다.");
+  });
+
+  el("deletePresetBtn").addEventListener("click", async () => {
+    if (!AppState.currentPresetId) return;
+    if (!confirm("이 프리셋을 삭제할까요?")) return;
+    await Api.deletePreset(AppState.currentPresetId);
+    await loadPresetsIntoSelect();
+  });
+
+  el("addAngleBtn").addEventListener("click", () => {
+    const input = el("newAngleInput");
+    const val = input.value.trim();
+    if (!val) return;
+    AppState.angles.push(val);
+    input.value = "";
+    renderAngleList();
+  });
+
+  loadPresetsIntoSelect();
+}
