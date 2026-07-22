@@ -8,7 +8,8 @@ function renderProgress(shots) {
     const row = document.createElement("div");
     row.className = "progress-item";
     const labelMap = { pending: "대기", running: "생성 중...", done: "완료", error: "실패" };
-    row.innerHTML = `<span>${i + 1}. ${shot.angle}</span><span class="status ${shot.status}">${labelMap[shot.status]}</span>`;
+    const errorHint = shot.status === "error" && shot.error ? ` title="${shot.error.replace(/"/g, "'")}"` : "";
+    row.innerHTML = `<span>${i + 1}. ${shot.angle}</span><span class="status ${shot.status}"${errorHint}>${labelMap[shot.status]}${shot.status === "error" ? " (마우스 올려서 원인 확인)" : ""}</span>`;
     wrap.appendChild(row);
   });
 }
@@ -33,6 +34,7 @@ function initGenerateSection() {
     if (AppState.angles.length === 0) return alert("앵글을 최소 1개 이상 추가하세요.");
 
     const preset = collectPresetFromForm();
+    saveRecentSnapshot(preset);
 
     const formData = new FormData();
     formData.append("preset", JSON.stringify(preset));

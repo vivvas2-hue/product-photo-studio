@@ -125,6 +125,23 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .angle-list li button { padding: 2px 8px; font-size: 12px; }
 
+.dropzone {
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  padding: 18px 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dropzone p { margin: 0; font-size: 13px; color: var(--text); line-height: 1.5; }
+.dropzone .hint { font-size: 12px; }
+.dropzone:hover { border-color: var(--accent); }
+.dropzone.dragover { border-color: var(--accent); background: #eff6ff; }
+.dropzone.has-files { border-style: solid; border-color: var(--ok); }
+
 .preview-grid, .gallery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

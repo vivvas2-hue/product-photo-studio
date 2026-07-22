@@ -24,14 +24,53 @@ function renderUploadPreview() {
   }
 }
 
+function setupDropzone(zoneId, inputId, onFiles) {
+  const zone = el(zoneId);
+  const input = el(inputId);
+
+  zone.addEventListener("click", () => input.click());
+
+  ["dragenter", "dragover"].forEach((evt) => {
+    zone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      zone.classList.add("dragover");
+    });
+  });
+
+  ["dragleave", "dragend"].forEach((evt) => {
+    zone.addEventListener(evt, () => zone.classList.remove("dragover"));
+  });
+
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
+    if (files.length) onFiles(files);
+  });
+}
+
 function initUploadSection() {
   el("productPhotosInput").addEventListener("change", (e) => {
     UploadState.productFiles = Array.from(e.target.files);
+    el("productDropzone").classList.toggle("has-files", UploadState.productFiles.length > 0);
     renderUploadPreview();
   });
 
   el("referencePhotoInput").addEventListener("change", (e) => {
     UploadState.referenceFile = e.target.files[0] || null;
+    el("referenceDropzone").classList.toggle("has-files", Boolean(UploadState.referenceFile));
+    renderUploadPreview();
+  });
+
+  setupDropzone("productDropzone", "productPhotosInput", (files) => {
+    UploadState.productFiles = [...UploadState.productFiles, ...files].slice(0, 8);
+    el("productDropzone").classList.add("has-files");
+    renderUploadPreview();
+  });
+
+  setupDropzone("referenceDropzone", "referencePhotoInput", (files) => {
+    UploadState.referenceFile = files[0];
+    el("referenceDropzone").classList.add("has-files");
     renderUploadPreview();
   });
 
@@ -51,6 +90,7 @@ function initUploadSection() {
     try {
       const fields = await Api.analyzeProduct(formData);
       applyAnalyzedFields(fields);
+      saveRecentSnapshot(collectPresetFromForm());
       status.textContent = fields.fixedDimensions
         ? "완료. 아래 내용을 확인해주세요."
         : "완료. 치수는 사진만으로 알 수 없어 비어있습니다 — 직접 입력해주세요.";

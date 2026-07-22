@@ -59,19 +59,38 @@ router.post(
   }
 );
 
+const FOLLOW_UP_CONCURRENCY = 2; // 기준컷 이후 나머지 앵글을 몇 장씩 동시에 생성할지
+
+// limit개씩 동시에 items를 처리하는 단순 워커 풀
+async function runWithConcurrency(items, limit, worker) {
+  let cursor = 0;
+  async function next() {
+    while (cursor < items.length) {
+      const item = items[cursor++];
+      await worker(item);
+    }
+  }
+  const workers = Array.from({ length: Math.min(limit, items.length) }, next);
+  await Promise.all(workers);
+}
+
 async function runJob(jobId, jobDir, preset, angles, productPhotos, referencePhoto) {
   setJobStatus(jobId, "running");
   let baseImageBuffer = null;
 
-  for (let i = 0; i < angles.length; i++) {
+  async function generateShot(i) {
     const angle = angles[i];
+    const isBaseShot = i === 0;
     updateShot(jobId, i, { status: "running" });
     try {
-      const isBaseShot = i === 0;
+      if (!isBaseShot && !baseImageBuffer) {
+        throw new Error("기준 공간 이미지 생성에 실패해 이 앵글을 진행할 수 없습니다.");
+      }
+
       const prompt = buildPrompt(preset, angle, { isBaseShot });
 
       // 첫 컷: 제품 사진들 + 레퍼런스 사진으로 "기준 공간" 생성
-      // 이후 컷: 제품 사진들 + 방금 생성된 기준 공간 이미지로 각도만 변경
+      // 이후 컷: 제품 사진들 + 기준 공간 이미지로 각도만 변경 (서로 독립적이라 동시 생성 가능)
       const referenceBuffers = isBaseShot
         ? [...productPhotos, referencePhoto]
         : [...productPhotos, { buffer: baseImageBuffer, filename: "base-space.png", mimetype: "image/png" }];
@@ -91,6 +110,14 @@ async function runJob(jobId, jobDir, preset, angles, productPhotos, referencePho
       console.error(`[generate] angle ${i} failed:`, err.message);
       updateShot(jobId, i, { status: "error", error: err.message });
     }
+  }
+
+  // 기준컷(0번)은 나머지 컷들이 참조해야 하므로 반드시 먼저 끝낸다.
+  await generateShot(0);
+
+  const remainingIndices = angles.map((_, i) => i).slice(1);
+  if (remainingIndices.length > 0) {
+    await runWithConcurrency(remainingIndices, FOLLOW_UP_CONCURRENCY, generateShot);
   }
 
   const job = getJob(jobId);

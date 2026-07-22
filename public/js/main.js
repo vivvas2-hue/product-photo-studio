@@ -19,6 +19,7 @@ async function initApiKeyBadge() {
 window.addEventListener("DOMContentLoaded", () => {
   initApiKeyBadge();
   initProductForm();
+  initRecentHistory();
   initUploadSection();
   initGenerateSection();
   initLightbox();
