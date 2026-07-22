@@ -145,10 +145,10 @@ function initProductForm() {
 
   el("savePresetBtn").addEventListener("click", async () => {
     const preset = collectPresetFromForm();
-    if (!preset.name) return alert("프리셋 이름을 입력하세요.");
+    if (!preset.name) return toast("프리셋 이름을 입력하세요.", "error");
     await Api.savePreset(preset);
     await loadPresetsIntoSelect(preset.id);
-    alert("저장되었습니다.");
+    toast("저장되었습니다.", "success");
   });
 
   el("deletePresetBtn").addEventListener("click", async () => {

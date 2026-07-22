@@ -29,12 +29,12 @@ async function pollJob(jobId) {
 
 function initGenerateSection() {
   el("generateBtn").addEventListener("click", async () => {
-    if (!UploadState.referenceFile) return alert("레퍼런스 배경 사진을 업로드하세요.");
-    if (AppState.angles.length === 0) return alert("앵글을 최소 1개 이상 추가하세요.");
+    if (!UploadState.referenceFile) return toast("레퍼런스 배경 사진을 업로드하세요.", "error");
+    if (AppState.angles.length === 0) return toast("앵글을 최소 1개 이상 추가하세요.", "error");
 
     const missingAt = AppState.anglePhotoIndex.findIndex((idx) => idx === null || idx === undefined);
     if (missingAt !== -1) {
-      return alert(`"${AppState.angles[missingAt]}" 앵글에 실제 제품 사진을 지정하세요 (3번 섹션).`);
+      return toast(`"${AppState.angles[missingAt]}" 앵글에 실제 제품 사진을 지정하세요 (3번 섹션).`, "error");
     }
 
     const preset = collectPresetFromForm();
@@ -55,7 +55,7 @@ function initGenerateSection() {
       renderProgress(AppState.angles.map((angle) => ({ angle, status: "pending" })));
       pollJob(jobId);
     } catch (err) {
-      alert(err.message);
+      toast(err.message, "error");
       el("generateBtn").disabled = false;
     }
   });

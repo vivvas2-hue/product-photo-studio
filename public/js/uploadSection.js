@@ -78,7 +78,7 @@ function initUploadSection() {
 
   el("analyzeBtn").addEventListener("click", async () => {
     if (UploadState.productFiles.length === 0) {
-      return alert("먼저 제품 사진을 업로드하세요.");
+      return toast("먼저 제품 사진을 업로드하세요.", "error");
     }
     const status = el("analyzeStatus");
     const btn = el("analyzeBtn");
@@ -98,7 +98,7 @@ function initUploadSection() {
         : "완료. 치수는 사진만으로 알 수 없어 비어있습니다 — 직접 입력해주세요.";
     } catch (err) {
       status.textContent = "";
-      alert(err.message);
+      toast(err.message, "error");
     } finally {
       btn.disabled = false;
     }
