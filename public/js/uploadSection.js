@@ -54,6 +54,7 @@ function initUploadSection() {
     UploadState.productFiles = Array.from(e.target.files);
     el("productDropzone").classList.toggle("has-files", UploadState.productFiles.length > 0);
     renderUploadPreview();
+    renderAngleList();
   });
 
   el("referencePhotoInput").addEventListener("change", (e) => {
@@ -63,9 +64,10 @@ function initUploadSection() {
   });
 
   setupDropzone("productDropzone", "productPhotosInput", (files) => {
-    UploadState.productFiles = [...UploadState.productFiles, ...files].slice(0, 8);
+    UploadState.productFiles = [...UploadState.productFiles, ...files].slice(0, 20);
     el("productDropzone").classList.add("has-files");
     renderUploadPreview();
+    renderAngleList();
   });
 
   setupDropzone("referenceDropzone", "referencePhotoInput", (files) => {

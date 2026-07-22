@@ -19,26 +19,32 @@ async function pollJob(jobId) {
   pollTimer = setInterval(async () => {
     const job = await Api.getJobStatus(jobId);
     renderProgress(job.shots);
+    renderGallery(job.shots); // 완료된 사진은 전체를 기다리지 않고 바로바로 갤러리에 표시
     if (job.status === "done" || job.status === "error") {
       clearInterval(pollTimer);
       el("generateBtn").disabled = false;
-      renderGallery(job.shots);
     }
-  }, 2000);
+  }, 1500);
 }
 
 function initGenerateSection() {
   el("generateBtn").addEventListener("click", async () => {
-    if (UploadState.productFiles.length === 0) return alert("제품 사진을 업로드하세요.");
     if (!UploadState.referenceFile) return alert("레퍼런스 배경 사진을 업로드하세요.");
     if (AppState.angles.length === 0) return alert("앵글을 최소 1개 이상 추가하세요.");
+
+    const missingAt = AppState.anglePhotoIndex.findIndex((idx) => idx === null || idx === undefined);
+    if (missingAt !== -1) {
+      return alert(`"${AppState.angles[missingAt]}" 앵글에 실제 제품 사진을 지정하세요 (3번 섹션).`);
+    }
 
     const preset = collectPresetFromForm();
     saveRecentSnapshot(preset);
 
     const formData = new FormData();
     formData.append("preset", JSON.stringify(preset));
-    UploadState.productFiles.forEach((f) => formData.append("productPhotos", f));
+    AppState.anglePhotoIndex.forEach((fileIdx) => {
+      formData.append("anglePhotos", UploadState.productFiles[fileIdx]);
+    });
     formData.append("referencePhoto", UploadState.referenceFile);
 
     el("generateBtn").disabled = true;

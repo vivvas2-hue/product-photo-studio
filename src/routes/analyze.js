@@ -44,7 +44,7 @@ function buildInstruction(specText) {
 """${specText || ""}"""`;
 }
 
-router.post("/analyze-product", upload.array("productPhotos", 8), async (req, res) => {
+router.post("/analyze-product", upload.array("productPhotos", 20), async (req, res) => {
   try {
     if (!process.env.OPENAI_API_KEY) {
       return res.status(400).json({ error: "OPENAI_API_KEY가 설정되지 않았습니다." });

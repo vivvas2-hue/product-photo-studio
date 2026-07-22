@@ -19,7 +19,7 @@
     <h2>1. 사진 업로드 → AI 자동 분석</h2>
     <div class="grid2">
       <div class="dropzone" id="productDropzone">
-        <p>제품 사진 (여러 각도, 최대 8장)<br /><span class="hint">클릭하거나 파일을 여기로 드래그</span></p>
+        <p>실제 제품 사진들 (각도별로 찍어둔 사진 전부)<br /><span class="hint">클릭하거나 파일을 여기로 드래그 · 3번에서 앵글마다 1장씩 지정</span></p>
         <input id="productPhotosInput" type="file" accept="image/*" multiple hidden />
       </div>
       <div class="dropzone" id="referenceDropzone">
@@ -88,7 +88,7 @@
   <!-- 3. 앵글(구도) 목록 -->
   <section class="card" id="section-angles">
     <h2>3. 촬영 앵글 (5장 이상)</h2>
-    <p class="hint">첫 번째 앵글이 "기준 공간"이 되고, 나머지는 그 공간을 유지한 채 각도만 바뀝니다.</p>
+    <p class="hint">각 앵글마다 실제 그 각도로 찍은 제품 사진을 지정하세요. 제품 부분은 그 사진 픽셀 그대로 보존되고 배경만 새로 그려집니다(5장 모두 동시 생성).</p>
     <ul id="angleList" class="angle-list"></ul>
     <div class="row">
       <input id="newAngleInput" placeholder="예: 하이앵글 탑뷰" />
