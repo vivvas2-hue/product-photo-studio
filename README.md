@@ -1,75 +1,109 @@
-# 제품 사진 스튜디오 (로컬)
+# 제품 사진 스튜디오 (로컬 · 윈도우)
 
 제품 사진 + 레퍼런스 배경 사진을 넣으면, 제품 디테일을 그대로 유지한 채 레퍼런스 분위기를 참고한 배경 속에 배치된 다각도 컨셉 사진 5장(이상)을 생성합니다.
 
-## 1. OpenAI API 키 발급 방법
+> 이 프로젝트는 **윈도우 전용**입니다. 원래 macOS에서 만들었고 맥용 실행 스크립트(`start.sh`, `backup.sh`, `launcher.applescript`, `.command`)가 있었지만, 윈도우 한 대만 쓰기로 하면서 제거했습니다. 필요해지면 git 히스토리(커밋 `2e78ce9` 이전)에서 되살릴 수 있습니다.
 
-1. https://platform.openai.com 접속 후 로그인/회원가입
-2. 우측 상단 프로필 → **API keys** 메뉴 진입 (또는 https://platform.openai.com/api-keys)
-3. **Create new secret key** 클릭 → 이름 입력 후 생성 → 표시되는 키(`sk-...`)를 즉시 복사 (다시 볼 수 없음)
-4. **Billing** 메뉴에서 결제 수단을 등록하고 최소 크레딧을 충전해야 이미지 생성 API가 동작합니다 (https://platform.openai.com/settings/organization/billing)
-5. 이 프로젝트 루트의 `.env` 파일(아래 2번 참고)에 키를 붙여넣습니다.
+## 1. 처음 세팅 (최초 1회)
+
+### 1-1. Node.js 설치
+
+https://nodejs.org 에서 **LTS** 버전을 받아 설치합니다. 설치 확인:
+
+```powershell
+node -v
+```
+
+### 1-2. OpenAI API 키 발급
+
+1. https://platform.openai.com/api-keys 접속 → 로그인/회원가입
+2. **Create new secret key** → 이름 입력 → 생성
+3. 표시된 키(`sk-...`)를 **즉시 복사** — 창을 닫으면 다시 볼 수 없습니다
+4. https://platform.openai.com/settings/organization/billing 에서 **결제 수단 등록 + 크레딧 충전**
+   → 이 단계를 건너뛰면 키가 정상이어도 `429 quota exceeded`가 납니다
 
 > gpt-image-1 이미지 편집(합성) 기능은 유료 API 사용량에 따라 과금됩니다. 5장 생성 = API 호출 5회입니다.
 
-## 2. 로컬 실행
+### 1-3. 키를 `.env`에 등록
 
-서버 코드(`server.js`, `src/`)는 순수 Node.js라 macOS/윈도우 모두 수정 없이 동일하게 동작합니다. 실행 방법만 OS별로 다릅니다.
+`.env` 파일을 **열어서 수정**합니다. (탐색기에서 새로 만들지 마세요 — 아래 주의사항 참고)
 
-**macOS**
-
-```bash
-cd ~/product-photo-studio
-cp .env.example .env
-# .env 파일을 열어 OPENAI_API_KEY=sk-... 를 채워넣기
-
-npm install
-npm start
+```powershell
+notepad "$HOME\product-photo-studio\.env"
 ```
 
-**윈도우** (PowerShell)
+`OPENAI_API_KEY=` 뒤에 키를 붙여넣고 `Ctrl+S`:
+
+```
+OPENAI_API_KEY=sk-proj-여기에붙여넣기
+PORT=3000
+```
+
+키가 화면에 보이는 게 싫다면 메모장 대신 이 방법도 됩니다 (입력값이 화면에도, 명령 기록에도 남지 않습니다):
 
 ```powershell
 cd $HOME\product-photo-studio
-Copy-Item .env.example .env
-notepad .env   # OPENAI_API_KEY=sk-... 를 채워넣고 저장
+$sec = Read-Host "OpenAI API 키 붙여넣기" -AsSecureString
+$k = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+$u = New-Object System.Text.UTF8Encoding($false)
+[IO.File]::WriteAllText("$PWD\.env", ([IO.File]::ReadAllText("$PWD\.env",$u) -replace '(?m)^OPENAI_API_KEY=.*', "OPENAI_API_KEY=$k"), $u)
+```
 
+**`.env` 관련 주의사항**
+
+- **탐색기에서 만들지 마세요.** 윈도우가 확장자를 숨기고 있으면 우클릭 → 새로 만들기로 만든 파일은 실제로 `.env.txt`가 되고, 탐색기에는 `.env`로 보여서 원인을 찾기 어렵습니다. 파일이 없다면 `Copy-Item .env.example .env`로 만드세요. (`제품사진스튜디오.vbs`를 그냥 실행해도 자동으로 만들어줍니다.)
+- 확장자를 항상 보이게 하려면: `Set-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced' HideFileExt 0` 후 `Stop-Process -Name explorer -Force`
+- **인코딩·줄바꿈은 신경 쓰지 않아도 됩니다.** 메모장의 UTF-8 BOM 유무, CRLF 줄바꿈, 키를 따옴표로 감싼 경우, 앞뒤 공백 — dotenv 16.6.1에서 전부 정상 파싱되는 것을 확인했습니다.
+- **`.env`는 `.gitignore`에 있어 절대 깃허브에 올라가지 않습니다.** 저장소가 public이므로 키는 반드시 `.env`에만 두고, 코드 안에 직접 적지 마세요.
+
+### 1-4. 의존성 설치
+
+```powershell
+cd $HOME\product-photo-studio
 npm install
+```
+
+## 2. 실행하기
+
+**`제품사진스튜디오.vbs` 를 더블클릭하세요.** 검은 창 없이 조용히 서버를 켜고 기본 브라우저로 http://localhost:3000 을 엽니다.
+
+실행 로그를 보면서 켜고 싶으면 **`제품사진스튜디오 실행.bat`** 을 더블클릭합니다. 명령 프롬프트 창에 진행 상황이 표시됩니다.
+
+두 파일 모두 `scripts/start.ps1`을 호출하며, 다음을 자동 처리합니다:
+
+1. Node.js가 없으면 안내 팝업을 띄우고 종료
+2. `.env`가 없으면 `.env.example`로 만들어주고 메모장을 띄운 뒤 종료 (키를 채우고 다시 실행)
+3. `node_modules`가 없으면 `npm install` 자동 실행
+4. `.env`의 `PORT` 값을 읽어 해당 포트가 이미 열려 있는지 확인 — 켜져 있으면 새로 켜지 않고 브라우저만 다시 엽니다
+5. 서버를 숨김 실행하고, 포트가 실제로 열릴 때까지 최대 30초 대기한 뒤 브라우저 열기
+6. 실패 시 팝업으로 원인과 로그 위치(`scripts/server.log`) 안내
+
+터미널에서 직접 띄우려면:
+
+```powershell
+cd $HOME\product-photo-studio
 npm start
 ```
 
-브라우저에서 http://localhost:3000 접속.
+### 서버 끄기 / 재시작
 
-## 2-1. 더블클릭으로 실행하기 (매번 터미널 명령 없이)
+**`.env`를 수정하면 반드시 재시작해야 반영됩니다.** 서버는 켜질 때 `.env`를 한 번만 읽습니다.
 
-최초 1회 `.env`에 API 키를 넣은 뒤에는 아래 파일만 더블클릭하면 됩니다. 어느 것이든 서버가 이미 켜져 있으면 새로 켜지 않고 브라우저만 다시 엽니다.
-
-**macOS**
-
-- **`제품사진스튜디오.app`** — Finder에서 더블클릭하면 터미널 창 없이 조용히 서버를 켜고 기본 브라우저로 바로 접속합니다. (Finder에서 처음 열 때 "확인되지 않은 개발자" 경고가 뜨면 아이콘 우클릭 → 열기)
-- **`제품사진스튜디오 실행.command`** — 터미널 창을 띄운 채 실행 로그를 보면서 켜고 싶을 때 사용합니다.
-
-`제품사진스튜디오.app`은 빌드 산출물이라 git에는 올라가지 않습니다(`scripts/launcher.applescript`가 원본). 다른 맥에서 다시 만들려면:
-
-```bash
-cd ~/product-photo-studio
-osacompile -o "제품사진스튜디오.app" scripts/launcher.applescript
+```powershell
+Get-Process node -ErrorAction SilentlyContinue | Stop-Process
 ```
 
-**윈도우**
+그 다음 `제품사진스튜디오.vbs`를 다시 더블클릭.
 
-- **`제품사진스튜디오.vbs`** — 더블클릭하면 검은 창 없이 조용히 서버를 켜고 기본 브라우저로 바로 접속합니다. (맥의 `.app`에 해당)
-- **`제품사진스튜디오 실행.bat`** — 명령 프롬프트 창을 띄운 채 실행 로그를 보면서 켜고 싶을 때 사용합니다. (맥의 `.command`에 해당)
+### 키가 제대로 등록됐는지 확인
 
-둘 다 `scripts/start.ps1`을 호출하며, 빌드 과정 없이 git에 그대로 포함되어 있습니다. `start.ps1`은 다음을 자동 처리합니다:
+화면 상단 배지가 **"API 키 연결됨"** 이면 성공입니다. 명령으로 확인하려면:
 
-1. `.env`가 없으면 `.env.example`로 만들어주고 메모장을 띄운 뒤 종료 (키를 채우고 다시 실행)
-2. `node_modules`가 없으면 `npm install` 자동 실행
-3. `.env`의 `PORT` 값을 읽어 해당 포트가 이미 열려 있는지 확인
-4. 서버를 숨김 실행하고, 포트가 실제로 열릴 때까지 최대 30초 대기한 뒤 브라우저 열기
-5. 실패 시 팝업으로 원인과 로그 위치(`scripts/server.log`) 안내
+```powershell
+(Invoke-WebRequest http://localhost:3000/api/config/status -UseBasicParsing).Content
+```
 
-> Node.js가 설치되어 있지 않으면 안내 팝업이 뜹니다. https://nodejs.org 에서 LTS 버전을 설치하세요.
+`{"hasApiKey":true}` 가 나와야 합니다. `false`면 `.env`에 키가 비어 있거나, 수정 후 서버를 재시작하지 않은 것입니다.
 
 ## 3. 사용 방법 (섹션별)
 
@@ -83,6 +117,8 @@ osacompile -o "제품사진스튜디오.app" scripts/launcher.applescript
 
 - **`429 quota exceeded`** — 코드 문제가 아니라 OpenAI 계정에 결제 수단/크레딧이 없는 경우입니다. https://platform.openai.com/settings/organization/billing 에서 카드 등록 후 충전하세요.
 - **AI 자동 분석/이미지 생성이 전부 실패로 뜸** — 대부분 API 키 미설정 또는 위 크레딧 문제입니다. 상단 배지가 "API 키 연결됨"인지 먼저 확인하세요.
+- **더블클릭했는데 브라우저가 안 열림** — `scripts\server.log`를 확인하세요: `Get-Content scripts\server.log -Tail 30`
+- **포트 3000이 이미 다른 프로그램에 잡혀 있음** — `.env`의 `PORT`를 다른 값(예: 3100)으로 바꾸고 서버를 재시작하세요. 실행 스크립트가 그 값을 읽어 그대로 따라갑니다.
 
 ## 4. 디테일 재현 방식과 한계 (꼭 읽어주세요)
 
@@ -96,27 +132,32 @@ osacompile -o "제품사진스튜디오.app" scripts/launcher.applescript
 
 레퍼런스 사진 속 대형 소품(가구 등, 제품 자체는 제외)은 프롬프트 규칙상 그대로 복제하지 않고 다른 소품으로 새로 구성하도록 지시합니다. 5장은 서로 독립적으로 병렬 생성되므로 배경이 매우 비슷한 톤으로는 나오지만 완전히 동일한 픽셀은 아닙니다.
 
-## 5. 코드(대화 반영본) 자동 백업 — 사진은 백업하지 않음
+## 5. 코드 자동 백업 — 사진은 백업하지 않음
 
 - `outputs/`(생성된 사진), `uploads/`, `.env`는 `.gitignore`에 포함되어 있어 **자동 백업 대상이 아닙니다.** 필요한 사진은 직접 골라서 따로 보관하세요.
-- 백업 스크립트는 프로젝트 코드 변경사항만 감지해 커밋/푸시하며, 변경이 없으면 아무것도 하지 않습니다.
+- `scripts/backup.ps1`이 프로젝트 코드 변경사항만 감지해 커밋/푸시하며, 변경이 없으면 아무것도 하지 않습니다.
+- **작업 스케줄러**에 `ProductPhotoStudioBackup` 작업으로 **1시간마다** 실행되도록 등록되어 있습니다.
 
-**macOS** — `scripts/backup.sh`
+```powershell
+Start-ScheduledTask ProductPhotoStudioBackup                   # 즉시 한 번 백업
+Get-ScheduledTaskInfo ProductPhotoStudioBackup                 # 마지막 실행 결과 / 다음 실행 시각
+Get-Content scripts\backup.log -Tail 20                        # 백업 로그
+powershell -ExecutionPolicy Bypass -File scripts\backup.ps1    # 스케줄러 없이 수동 실행
+Unregister-ScheduledTask ProductPhotoStudioBackup -Confirm:$false   # 자동 백업 끄기
+```
 
-- `launchd`로 1시간마다 자동 실행되도록 등록되어 있습니다 (`~/Library/LaunchAgents/com.jiwon.product-photo-studio.backup.plist`).
-- 수동 실행: `bash scripts/backup.sh`
-- 백업 로그 확인: `cat ~/product-photo-studio/scripts/backup.log`
+### 다른 PC에서 이 프로젝트를 복원하려면
 
-**윈도우** — `scripts/backup.ps1`
+```powershell
+cd $HOME
+gh repo clone vivvas2-hue/product-photo-studio
+cd product-photo-studio
+npm install
+Copy-Item .env.example .env
+notepad .env      # OPENAI_API_KEY 채우기 (키는 깃에 없으므로 다시 입력해야 합니다)
+```
 
-- 작업 스케줄러에 `ProductPhotoStudioBackup` 작업으로 1시간마다 실행되도록 등록되어 있습니다.
-- 수동 실행: `powershell -ExecutionPolicy Bypass -File scripts\backup.ps1`
-- 백업 로그 확인: `Get-Content scripts\backup.log -Tail 20`
-- 등록 상태 확인: `Get-ScheduledTask ProductPhotoStudioBackup`
-- 즉시 한 번 실행: `Start-ScheduledTask ProductPhotoStudioBackup`
-- 등록 해제: `Unregister-ScheduledTask ProductPhotoStudioBackup -Confirm:$false`
-
-다른 윈도우 PC에서 새로 등록하려면 (PowerShell):
+자동 백업을 다시 걸려면 (PowerShell):
 
 ```powershell
 $Script = "$HOME\product-photo-studio\scripts\backup.ps1"
@@ -148,19 +189,10 @@ src/jobStore.js           생성 작업 진행상황 저장(메모리)
 data/presets.json         저장된 제품 프리셋 목록
 public/index.html         화면 섹션 구성
 public/js/*.js            섹션별 프론트엔드 로직 (파일당 한 섹션)
-
-[macOS 전용]
-scripts/backup.sh         깃허브 자동 백업 스크립트
-scripts/start.sh          더블클릭 실행 파일들이 공통으로 호출하는 서버 기동 스크립트
-scripts/launcher.applescript  제품사진스튜디오.app의 원본 소스 (osacompile로 빌드)
-제품사진스튜디오 실행.command  터미널에서 로그 보면서 실행할 때 더블클릭
-제품사진스튜디오.app       조용히 백그라운드로 실행할 때 더블클릭 (git에는 미포함, 위 소스로 재생성)
-
-[윈도우 전용]
-scripts/backup.ps1        깃허브 자동 백업 스크립트 (backup.sh와 동일 역할)
-scripts/start.ps1         더블클릭 실행 파일들이 공통으로 호출하는 서버 기동 스크립트 (start.sh와 동일 역할)
-제품사진스튜디오 실행.bat  명령 프롬프트 창에서 로그 보면서 실행할 때 더블클릭
+scripts/start.ps1         더블클릭 실행 파일들이 공통으로 호출하는 서버 기동 스크립트
+scripts/backup.ps1        깃허브 자동 백업 스크립트
 제품사진스튜디오.vbs      조용히 백그라운드로 실행할 때 더블클릭
+제품사진스튜디오 실행.bat  명령 프롬프트 창에서 로그 보면서 실행할 때 더블클릭
 ```
 
-> **`.ps1` 파일을 수정할 때 주의** — Windows PowerShell 5.1은 BOM이 없는 파일을 시스템 ANSI 코드페이지로 읽기 때문에, UTF-8 BOM 없이 저장하면 스크립트 안의 한글이 깨집니다. 메모장/VS Code에서 "UTF-8 with BOM"으로 저장하세요.
+> **`.ps1` 파일을 수정할 때 주의** — Windows PowerShell 5.1은 BOM이 없는 파일을 시스템 ANSI 코드페이지로 읽기 때문에, UTF-8 BOM 없이 저장하면 스크립트 안의 한글이 깨집니다. VS Code 우하단 인코딩을 **"UTF-8 with BOM"** 으로 맞춰 저장하세요. (`.bat`, `.vbs`는 반대로 BOM이 있으면 안 되므로 내용을 전부 영문으로 두었고, 한글 안내 메시지는 `.ps1`이 출력합니다.)

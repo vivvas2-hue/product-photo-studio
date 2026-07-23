@@ -5,5 +5,5 @@ outputs/*
 uploads/*
 !uploads/.gitkeep
 *.log
-.DS_Store
-*.app/
+Thumbs.db
+desktop.ini
