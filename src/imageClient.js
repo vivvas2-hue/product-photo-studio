@@ -60,6 +60,10 @@ async function editImage({ prompt, aspectRatio, buffers }) {
     prompt,
     size: config.size,
     quality: "high",
+    // 입력 이미지의 디테일(박음질, 이음새, 재질 질감)을 최대한 보존한다.
+    // 기본값 "low"에서는 제품을 "비슷하게 다시 그리는" 쪽으로 기울어 디테일이 뭉개진다.
+    // SDK 4.x 타입 정의에는 없지만 body가 그대로 multipart로 전달되므로 동작한다.
+    input_fidelity: "high",
   });
 
   const rawBuffer = Buffer.from(result.data[0].b64_json, "base64");
