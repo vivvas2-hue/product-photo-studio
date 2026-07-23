@@ -63,9 +63,20 @@
       <label class="span2">구성/개수 디테일
         <textarea id="f_itemsDetail" rows="2" placeholder="예: 6인용 식탁 세트 (식탁 1개 + 의자 6개)"></textarea>
       </label>
+      <label class="span2">생성 방식
+        <select id="f_mode">
+          <option value="composite" selected>누끼 합성 — 제품은 실제 사진 그대로, 배경만 AI (디테일 100% 유지)</option>
+          <option value="ai">AI 생성 — 제품까지 새로 그림 (안 찍은 각도가 필요할 때만)</option>
+        </select>
+        <span class="hint"><b>누끼 합성</b>: 업로드한 제품 사진 1장 = 결과 1컷. 이음새·박음질·질감이 원본 그대로 유지되고 개수도 안 늘어납니다. 찍은 각도만 나옵니다.<br><b>AI 생성</b>: 앵글 목록대로 새로 그립니다. 안 찍은 각도를 만들 수 있지만 디테일이 뭉개질 수 있습니다.</span>
+      </label>
       <label class="span2">정확한 개수 (결과물에 그려질 총 개수)
         <input id="f_itemCounts" placeholder="예: 식탁 1개, 의자 6개" />
-        <span class="hint">사진을 여러 장 올려도 개수는 합산되지 않습니다. 여기 적은 개수가 결과물의 개수입니다.</span>
+        <span class="hint">AI 생성 모드에서만 사용됩니다. 사진을 여러 장 올려도 개수는 합산되지 않습니다.</span>
+      </label>
+      <label class="span2">반드시 살려야 할 핵심 디테일
+        <textarea id="f_criticalDetails" rows="2" placeholder="예: 식탁 상판과 다리가 만나는 이음새 디자인, 의자 등받이 박음질선"></textarea>
+        <span class="hint">여기 적은 부분을 사양서 작성 시 가장 정밀하게 분석하고, 생성 시 최우선으로 재현합니다.</span>
       </label>
       <label class="span2">치수/사이즈 규칙 (절대 변경 금지)
         <textarea id="f_fixedDimensions" rows="2" placeholder="예: 식탁 가로(폭) 1800mm, 사이즈 축소 금지"></textarea>
@@ -89,6 +100,20 @@
       </label>
       <label>반드시 넣을 소품 (선택)
         <input id="f_propNotes" placeholder="예: 큰 관엽식물, 아치형 플로어램프, 러그" />
+      </label>
+      <label>제품 크기 (합성 모드)
+        <select id="f_productScale">
+          <option value="0.72">작게 — 공간이 넓게 보임</option>
+          <option value="0.86" selected>보통</option>
+          <option value="0.95">크게 — 제품이 꽉 참</option>
+        </select>
+      </label>
+      <label>제품 바닥 위치 (합성 모드)
+        <select id="f_productBaseline">
+          <option value="0.80">위쪽 — 바닥이 많이 보임</option>
+          <option value="0.88" selected>보통</option>
+          <option value="0.94">아래쪽 — 제품이 앞으로</option>
+        </select>
       </label>
       <label class="span2">추가 참고사항
         <textarea id="f_extraNotes" rows="2" placeholder="예: 공간 부족 시 배경 확장, 제품 크기는 축소 금지"></textarea>

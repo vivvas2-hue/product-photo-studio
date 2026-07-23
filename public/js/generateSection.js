@@ -43,9 +43,12 @@ function initGenerateSection() {
   el("generateBtn").addEventListener("click", async () => {
     if (UploadState.productFiles.length === 0) return toast("제품 사진을 업로드하세요.", "error");
     if (!UploadState.referenceFile) return toast("레퍼런스 배경 사진을 업로드하세요.", "error");
-    if (AppState.angles.length === 0) return toast("앵글을 최소 1개 이상 추가하세요.", "error");
 
     const preset = collectPresetFromForm();
+    // 합성 모드는 업로드한 사진 1장이 곧 결과 1컷이라 앵글 목록을 쓰지 않는다.
+    if (preset.mode !== "composite" && AppState.angles.length === 0) {
+      return toast("AI 생성 모드에서는 앵글을 최소 1개 이상 추가하세요.", "error");
+    }
     saveRecentSnapshot(preset);
 
     const formData = new FormData();
@@ -58,7 +61,11 @@ function initGenerateSection() {
 
     try {
       const { jobId } = await Api.startGenerate(formData);
-      renderProgress(AppState.angles.map((angle) => ({ angle, status: "pending" })));
+      const labels =
+        preset.mode === "composite"
+          ? UploadState.productFiles.map((f, i) => `사진 ${i + 1} 기준 (${f.name})`)
+          : AppState.angles;
+      renderProgress(labels.map((angle) => ({ angle, status: "pending" })));
       pollJob(jobId, preset.aspectRatio);
     } catch (err) {
       toast(err.message, "error");

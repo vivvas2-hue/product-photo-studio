@@ -5,7 +5,14 @@ const path = require("path");
 
 const { buildPrompt } = require("../promptBuilder");
 const { buildSceneSpec } = require("../sceneSpec");
+const { buildProductDossier } = require("../productDossier");
 const { editImage } = require("../imageClient");
+const {
+  analyzeProductShot,
+  cutoutProduct,
+  generateEmptyRoom,
+  composeShot,
+} = require("../compositeStudio");
 const { createJob, getJob, updateShot, setJobStatus, setJobMeta } = require("../jobStore");
 
 const router = express.Router();
@@ -27,11 +34,6 @@ router.post(
       return res.status(400).json({ error: "preset JSON 파싱 실패" });
     }
 
-    const angles = preset.angles && preset.angles.length ? preset.angles : [];
-    if (angles.length < 1) {
-      return res.status(400).json({ error: "앵글을 최소 1개 이상 지정하세요." });
-    }
-
     const productPhotos = (req.files.productPhotos || []).map((f) => ({
       buffer: f.buffer,
       filename: f.originalname,
@@ -46,102 +48,209 @@ router.post(
       return res.status(400).json({ error: "레퍼런스 배경 사진을 업로드하세요." });
     }
 
-    const jobId = createJob(angles);
+    // 합성 모드는 업로드한 사진 1장이 곧 결과 1컷이다 (제품을 새로 그리지 않으므로 앵글 지정이 무의미).
+    // AI 생성 모드만 앵글 목록을 쓴다.
+    const isComposite = (preset.mode || "composite") === "composite";
+    const labels = isComposite
+      ? productPhotos.map((p, i) => `사진 ${i + 1} 기준 (${p.filename})`)
+      : preset.angles && preset.angles.length
+        ? preset.angles
+        : [];
+
+    if (labels.length < 1) {
+      return res.status(400).json({ error: "앵글을 최소 1개 이상 지정하세요." });
+    }
+
+    const jobId = createJob(labels);
     const jobDir = path.join(OUTPUT_DIR, jobId);
     fs.mkdirSync(jobDir, { recursive: true });
 
     res.json({ jobId });
 
-    runJob(jobId, jobDir, preset, angles, productPhotos, {
+    const runner = isComposite ? runCompositeJob : runAiJob;
+    runner(jobId, jobDir, preset, labels, productPhotos, {
       buffer: referencePhoto.buffer,
       filename: referencePhoto.originalname,
       mimetype: referencePhoto.mimetype,
+    }).catch((err) => {
+      console.error("[generate] job failed:", err);
+      setJobStatus(jobId, "error", err.message);
     });
   }
 );
 
-// 한 컷을 생성해서 파일로 저장하고, 저장된 이미지 버퍼를 돌려준다.
-async function renderShot({ jobId, jobDir, index, angle, preset, productPhotos, referencePhoto, sceneSpec, anchor }) {
-  updateShot(jobId, index, { status: "running" });
+function saveShot(jobDir, jobId, index, buffer) {
+  const filename = `${index + 1}.png`;
+  fs.writeFileSync(path.join(jobDir, filename), buffer);
+  updateShot(jobId, index, { status: "done", imageUrl: `/outputs/${jobId}/${filename}` });
+}
+
+// 공통 1단계: 모든 컷이 공유할 장면 설계도. 실패해도 생성은 계속한다(품질만 떨어짐).
+async function prepareScene(jobId, preset, referencePhoto) {
+  setJobMeta(jobId, { phase: "장면 설계도 작성 중" });
   try {
-    const prompt = buildPrompt({
-      preset,
-      angleLabel: angle,
-      sceneSpec,
-      productPhotoCount: productPhotos.length,
-      hasAnchor: Boolean(anchor),
-      isAnchorShot: !anchor,
-    });
-
-    // 첨부 순서가 곧 프롬프트에서 말하는 번호다: [제품 1..N][레퍼런스][앵커]
-    const buffers = [...productPhotos, referencePhoto];
-    if (anchor) buffers.push(anchor);
-
-    const resultBuffer = await editImage({
-      prompt,
-      aspectRatio: preset.aspectRatio,
-      buffers,
-    });
-
-    const filename = `${index + 1}.png`;
-    fs.writeFileSync(path.join(jobDir, filename), resultBuffer);
-    updateShot(jobId, index, { status: "done", imageUrl: `/outputs/${jobId}/${filename}` });
-    return resultBuffer;
+    const spec = await buildSceneSpec(preset, referencePhoto);
+    setJobMeta(jobId, { propCount: spec.props.length });
+    return spec;
   } catch (err) {
-    console.error(`[generate] angle ${index} failed:`, err.message);
-    updateShot(jobId, index, { status: "error", error: err.message });
+    console.error("[generate] scene spec failed:", err.message);
+    setJobMeta(jobId, { sceneSpecError: err.message });
     return null;
   }
 }
 
-async function runJob(jobId, jobDir, preset, angles, productPhotos, referencePhoto) {
+// ────────────────────────────────────────────────────────────
+// 합성 모드: 제품은 실제 사진에서 누끼로 따서 픽셀을 그대로 쓰고, AI는 배경만 만든다.
+// 이음새/박음질/질감이 원본 그대로 유지되고 제품 개수도 늘어나지 않는다.
+// ────────────────────────────────────────────────────────────
+async function runCompositeJob(jobId, jobDir, preset, labels, productPhotos, referencePhoto) {
   setJobStatus(jobId, "running");
+  const sceneSpec = await prepareScene(jobId, preset, referencePhoto);
 
-  // 1단계: 모든 컷이 공유할 장면 설계도를 한 번만 만든다.
-  // 이게 있어야 소품이 구체적으로 채워지고, 컷들이 같은 공간을 말하게 된다.
-  let sceneSpec = null;
-  setJobMeta(jobId, { phase: "장면 설계도 작성 중" });
-  try {
-    sceneSpec = await buildSceneSpec(preset, referencePhoto);
-    setJobMeta(jobId, { propCount: sceneSpec.props.length });
-  } catch (err) {
-    // 설계도가 없어도 생성 자체는 진행한다 (품질만 떨어짐)
-    console.error("[generate] scene spec failed:", err.message);
-    setJobMeta(jobId, { sceneSpecError: err.message });
+  // 누끼는 로컬 연산이라 빠르다. 먼저 전부 따놓는다.
+  setJobMeta(jobId, { phase: "제품 누끼 따는 중" });
+  const cutouts = [];
+  for (let i = 0; i < productPhotos.length; i++) {
+    try {
+      cutouts[i] = await cutoutProduct(productPhotos[i]);
+    } catch (err) {
+      console.error(`[composite] cutout ${i} failed:`, err.message);
+      cutouts[i] = null;
+      updateShot(jobId, i, { status: "error", error: `누끼 실패: ${err.message}` });
+    }
   }
 
-  // 2단계: 첫 컷(기준 컷)을 먼저 혼자 생성한다.
-  // 이 결과 이미지를 이후 컷들에 "확정된 공간"으로 첨부해야 배경이 실제로 유지된다.
-  // 병렬로 다 돌리면 각 호출이 서로의 결과를 볼 수 없어서 배경이 제각각이 된다.
-  setJobMeta(jobId, { phase: "기준 컷 생성 중" });
-  const anchorBuffer = await renderShot({
-    jobId, jobDir, index: 0, angle: angles[0],
-    preset, productPhotos, referencePhoto, sceneSpec, anchor: null,
-  });
+  // 사진마다 카메라 높이·광원이 다르므로 배경도 그에 맞춰 만들어야 합성이 자연스럽다.
+  setJobMeta(jobId, { phase: "촬영 조건 분석 중" });
+  const shots = await Promise.all(
+    productPhotos.map(async (p, i) => {
+      if (!cutouts[i]) return null;
+      try {
+        return await analyzeProductShot(p);
+      } catch (err) {
+        console.error(`[composite] shot analysis ${i} failed:`, err.message);
+        // 분석 실패해도 기본값으로 진행
+        return {
+          cameraHeight: "선 눈높이",
+          horizonRatio: 0.45,
+          lightDirection: "왼쪽에서",
+          lightQuality: "부드러운 확산광",
+          productDescription: "",
+        };
+      }
+    })
+  );
 
+  // 첫 컷의 방을 먼저 만들고, 나머지는 그 방을 참고 이미지로 물려서 같은 공간을 유지한다.
+  let anchorRoom = null;
+  const firstIdx = cutouts.findIndex((c) => c);
+
+  for (let i = 0; i < productPhotos.length; i++) {
+    if (!cutouts[i]) continue;
+    updateShot(jobId, i, { status: "running" });
+    setJobMeta(jobId, {
+      phase: i === firstIdx ? "기준 배경 생성 중" : `배경 생성 중 (${i + 1}/${productPhotos.length})`,
+    });
+
+    try {
+      const room = await generateEmptyRoom({
+        preset,
+        sceneSpec,
+        shot: shots[i],
+        referencePhoto,
+        aspectRatio: preset.aspectRatio,
+        anchorRoom,
+      });
+      if (!anchorRoom) anchorRoom = room;
+
+      const composed = await composeShot({
+        background: room,
+        cutout: cutouts[i],
+        aspectRatio: preset.aspectRatio,
+        shot: shots[i],
+        placement: {
+          widthRatio: Number(preset.productScale) || 0.86,
+          bottomRatio: Number(preset.productBaseline) || 0.88,
+        },
+      });
+
+      saveShot(jobDir, jobId, i, composed);
+    } catch (err) {
+      console.error(`[composite] shot ${i} failed:`, err.message);
+      updateShot(jobId, i, { status: "error", error: err.message });
+    }
+  }
+
+  finishJob(jobId);
+}
+
+// ────────────────────────────────────────────────────────────
+// AI 생성 모드: 찍지 않은 각도가 필요할 때 사용. 제품 사양서로 디테일을 최대한 붙든다.
+// ────────────────────────────────────────────────────────────
+async function runAiJob(jobId, jobDir, preset, angles, productPhotos, referencePhoto) {
+  setJobStatus(jobId, "running");
+
+  // 제품 사양서: 이음새/박음질 같은 구조 디테일을 글로 확정해 매 컷에 투입한다.
+  setJobMeta(jobId, { phase: "제품 사양서 작성 중" });
+  let dossier = null;
+  try {
+    dossier = await buildProductDossier({ preset, productPhotos, specText: preset.specText });
+    setJobMeta(jobId, { dossierReady: true });
+  } catch (err) {
+    console.error("[generate] dossier failed:", err.message);
+    setJobMeta(jobId, { dossierError: err.message });
+  }
+
+  const sceneSpec = await prepareScene(jobId, preset, referencePhoto);
+
+  const renderShot = async (index, angle, anchor) => {
+    updateShot(jobId, index, { status: "running" });
+    try {
+      const prompt = buildPrompt({
+        preset,
+        angleLabel: angle,
+        sceneSpec,
+        dossier,
+        productPhotoCount: productPhotos.length,
+        hasAnchor: Boolean(anchor),
+        isAnchorShot: !anchor,
+      });
+
+      const buffers = [...productPhotos, referencePhoto];
+      if (anchor) buffers.push(anchor);
+
+      const result = await editImage({ prompt, aspectRatio: preset.aspectRatio, buffers });
+      saveShot(jobDir, jobId, index, result);
+      return result;
+    } catch (err) {
+      console.error(`[generate] angle ${index} failed:`, err.message);
+      updateShot(jobId, index, { status: "error", error: err.message });
+      return null;
+    }
+  };
+
+  setJobMeta(jobId, { phase: "기준 컷 생성 중" });
+  const anchorBuffer = await renderShot(0, angles[0], null);
   const anchor = anchorBuffer
     ? { buffer: anchorBuffer, filename: "anchor.png", mimetype: "image/png" }
     : null;
 
-  // 3단계: 나머지 컷은 기준 컷을 붙여서 동시에 생성한다.
   if (angles.length > 1) {
     setJobMeta(jobId, {
-      phase: anchor ? "나머지 컷 생성 중 (기준 컷 기준으로 공간 유지)" : "나머지 컷 생성 중 (기준 컷 실패로 공간 유지 불가)",
+      phase: anchor ? "나머지 컷 생성 중 (기준 컷 기준으로 공간 유지)" : "나머지 컷 생성 중 (기준 컷 실패)",
     });
-    await Promise.all(
-      angles.slice(1).map((angle, i) =>
-        renderShot({
-          jobId, jobDir, index: i + 1, angle,
-          preset, productPhotos, referencePhoto, sceneSpec, anchor,
-        })
-      )
-    );
+    await Promise.all(angles.slice(1).map((angle, i) => renderShot(i + 1, angle, anchor)));
   }
 
+  finishJob(jobId);
+}
+
+function finishJob(jobId) {
   const job = getJob(jobId);
   const hasError = job.shots.some((s) => s.status === "error");
+  const allFailed = job.shots.every((s) => s.status === "error");
   setJobMeta(jobId, { phase: null });
-  setJobStatus(jobId, hasError ? "error" : "done");
+  setJobStatus(jobId, allFailed ? "error" : hasError ? "error" : "done");
 }
 
 router.get("/generate/:jobId/status", (req, res) => {

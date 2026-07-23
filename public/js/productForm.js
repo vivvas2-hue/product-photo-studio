@@ -14,6 +14,10 @@ function collectPresetFromForm() {
     productType: el("f_productType").value.trim(),
     itemsDetail: el("f_itemsDetail").value.trim(),
     itemCounts: el("f_itemCounts").value.trim(),
+    mode: el("f_mode").value,
+    criticalDetails: el("f_criticalDetails").value.trim(),
+    productScale: el("f_productScale").value,
+    productBaseline: el("f_productBaseline").value,
     fixedDimensions: el("f_fixedDimensions").value.trim(),
     materialDetails: el("f_materialDetails").value.trim(),
     quantityConstraints: el("f_quantityConstraints").value.trim(),
@@ -32,6 +36,10 @@ function fillForm(preset) {
   el("f_productType").value = preset.productType || "";
   el("f_itemsDetail").value = preset.itemsDetail || "";
   el("f_itemCounts").value = preset.itemCounts || "";
+  el("f_mode").value = preset.mode || "composite";
+  el("f_criticalDetails").value = preset.criticalDetails || "";
+  el("f_productScale").value = preset.productScale || "0.86";
+  el("f_productBaseline").value = preset.productBaseline || "0.88";
   el("f_fixedDimensions").value = preset.fixedDimensions || "";
   el("f_materialDetails").value = preset.materialDetails || "";
   el("f_quantityConstraints").value = preset.quantityConstraints || "";
@@ -50,6 +58,7 @@ function applyAnalyzedFields(fields) {
   if (fields.productType) el("f_productType").value = fields.productType;
   if (fields.itemsDetail) el("f_itemsDetail").value = fields.itemsDetail;
   if (fields.itemCounts) el("f_itemCounts").value = fields.itemCounts;
+  if (fields.criticalDetails) el("f_criticalDetails").value = fields.criticalDetails;
   if (fields.materialDetails) el("f_materialDetails").value = fields.materialDetails;
   if (fields.quantityConstraints) el("f_quantityConstraints").value = fields.quantityConstraints;
   if (fields.moodStyle) el("f_moodStyle").value = fields.moodStyle;
@@ -62,6 +71,10 @@ function clearForm() {
     productType: "",
     itemsDetail: "",
     itemCounts: "",
+    mode: "composite",
+    criticalDetails: "",
+    productScale: "0.86",
+    productBaseline: "0.88",
     fixedDimensions: "",
     materialDetails: "",
     quantityConstraints: "",

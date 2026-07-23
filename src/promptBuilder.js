@@ -3,43 +3,85 @@
 // 참고 이미지는 항상 아래 순서로 첨부된다:
 //   [제품 사진 1..N] [배경 레퍼런스 1장] [확정 공간 앵커 1장(2번째 컷부터)]
 // 프롬프트에서 각 이미지가 몇 번째인지 숫자로 못박아야 모델이 역할을 헷갈리지 않는다.
+//
+// 규칙 순서가 중요하다. 모델은 앞쪽 지시를 더 강하게 따르므로,
+// 실제로 자주 어기는 규칙(사진다움 / 제품 개수)을 최상단에 둔다.
 
 const { renderSceneSpec } = require("./sceneSpec");
+const { renderDossier } = require("./productDossier");
+
+// 결과물이 3D 렌더링이나 합성처럼 보이던 문제를 잡는 블록.
+// 기존 프롬프트에는 "사진처럼 보여라"는 지시가 단 한 줄도 없어서 모델이
+// 카탈로그 렌더링 톤으로 그렸다. 구체적인 촬영 스펙과 "피해야 할 CG 특징"을
+// 같이 줘야 실제 촬영본 쪽으로 넘어온다.
+const PHOTO_REALISM = `- 이것은 3D 렌더링도, 일러스트도, 합성 이미지도 아니다. **실제 카메라로 촬영한 인테리어 사진**이다.
+- 촬영 스펙을 그대로 재현한다: 풀프레임 DSLR, 35mm 단렌즈, f/4.0, ISO 200, 삼각대 고정, 자연광 위주.
+- 실제 사진의 광학적 특성을 넣는다: 아주 미세한 렌즈 비네팅, 자연스러운 센서 노이즈/필름 그레인, 초점면에서 멀어질수록 아주 약해지는 선명도.
+- 모든 표면에 **실제 재질의 미세한 불완전함**이 있어야 한다: 패브릭의 보풀과 결, 원목의 나뭇결과 미세한 색 편차, 금속의 지문과 미세 스크래치, 벽면의 아주 옅은 얼룩과 페인트 질감.
+- 다음은 CG처럼 보이게 만드는 특징이니 **절대 하지 마라**: 티 없이 매끈한 플라스틱 같은 표면, 모든 곳이 똑같이 밝은 균일 조명, 그림자 없는 물체, 완벽한 좌우 대칭, 과하게 채도 높은 색, 지나치게 깨끗한 바닥.
+- 광원은 하나의 주광(창)으로 통일한다. 화면의 **모든 물체가 같은 방향·같은 색온도의 그림자**를 가져야 한다.
+- 모든 물체는 바닥이나 벽에 닿는 지점에 **접지 그림자(contact shadow)**가 반드시 있어야 한다. 그림자가 없으면 물체가 떠 보이고 합성처럼 보인다.`;
 
 // 제품 사진을 여러 장 넣으면 모델이 "사진마다 다른 세트"로 오해해서 개수를 합산해버린다.
 // (의자 6개짜리 세트를 각도 바꿔 3장 넣으면 결과에 의자가 10개 넘게 나오는 원인)
-// 그래서 "같은 물건을 각도만 바꿔 찍은 것"임을 명시하고, 총 개수를 숫자로 확정한 뒤,
-// 그리기 전에 세어보라고 지시한다.
+// 배경 레퍼런스 사진에 같은 종류의 가구가 있으면 거기서도 끌어와 개수가 더 늘어난다.
 function buildCountRules(preset, productPhotoCount) {
-  const lines = [
-    `- 첨부된 제품 사진 ${productPhotoCount}장은 **전부 똑같은 하나의 세트**를 카메라 각도만 바꿔서 촬영한 것이다. 서로 다른 세트가 아니다.`,
-    `- 따라서 사진이 ${productPhotoCount}장이라고 해서 제품이 ${productPhotoCount}배 있는 것이 아니다. **여러 사진에 걸쳐 보이는 같은 물건을 절대 합산하지 마라.**`,
-    `- 사진마다 배치가 다르게 보이더라도 그것은 같은 물건을 다른 각도에서 본 것일 뿐이다. 배치가 다르다고 개수를 늘리지 마라.`,
-  ];
+  const lines = [];
 
   if (preset.itemCounts) {
-    lines.push(`- **최종 이미지에 그릴 정확한 개수: ${preset.itemCounts}** — 이 개수를 넘거나 모자라면 실패한 이미지다.`);
-  }
-  if (preset.quantityConstraints) {
-    lines.push(`- 수량/배치 규칙: ${preset.quantityConstraints}`);
+    lines.push(
+      `- **최종 이미지에 그릴 개수는 정확히 다음과 같다: ${preset.itemCounts}**`,
+      `- 이 개수는 타협 대상이 아니다. 하나라도 많거나 적으면 실패한 이미지다.`
+    );
   }
 
   lines.push(
-    `- 그리기를 마치기 전에 화면에 있는 제품 개수를 하나씩 세어라. 위에 정한 개수보다 많으면 초과분을 지우고, 적으면 채워라.`,
-    `- 앵글 때문에 일부가 프레임 밖으로 나가는 것은 괜찮다. 하지만 화면 안에 보이는 것을 임의로 복제해서 늘리지 마라.`
+    `- 첨부된 제품 사진 ${productPhotoCount}장은 **전부 똑같은 하나의 세트**를 카메라 각도만 바꿔서 촬영한 것이다. 서로 다른 세트가 아니다.`,
+    `- 사진이 ${productPhotoCount}장이라고 해서 제품이 ${productPhotoCount}배 있는 것이 아니다. **여러 사진에 걸쳐 보이는 같은 물건을 절대 합산하지 마라.**`,
+    `- 사진마다 배치가 달라 보여도 그것은 같은 물건을 다른 각도에서 본 것일 뿐이다. 배치가 다르다고 개수를 늘리지 마라.`,
+    `- **배경 레퍼런스 이미지에 같은 종류의 가구(의자 등)가 보이더라도 그것을 결과물에 추가하지 마라.** 배경에서 가구를 끌어오면 개수가 어긋난다.`,
+    `- 배경 구석이나 벽쪽에 여분의 제품을 놓지 마라. 위에 정한 개수 외에는 화면 어디에도 같은 제품이 있으면 안 된다.`
+  );
+
+  if (preset.quantityConstraints) {
+    lines.push(`- 배치 규칙: ${preset.quantityConstraints}`);
+  }
+
+  lines.push(
+    `- 그림을 완성하기 전에 화면 속 제품을 하나씩 세어서 위 개수와 맞는지 확인해라. 많으면 지우고, 적으면 채워라.`,
+    `- 앵글 때문에 일부가 프레임 밖으로 잘려나가는 것은 괜찮다. 하지만 화면 안의 것을 복제해서 늘리지 마라.`
   );
 
   return lines.join("\n");
 }
 
 function buildFixedProductRules(preset) {
-  return [
+  const lines = [];
+
+  // 사용자가 "이것만은 반드시 살려야 한다"고 지정한 디테일을 최상단에 강조해서 넣는다.
+  if (preset.criticalDetails) {
+    lines.push(
+      `- **[가장 중요] 반드시 정확히 재현해야 할 핵심 디테일: ${preset.criticalDetails}**`,
+      `  이 부분은 제품 참고 이미지를 확대해서 들여다보고, 구조와 형태를 그대로 옮겨 그려라.`,
+      `  이 디테일이 뭉개지거나 단순화되면 다른 부분이 아무리 좋아도 실패한 이미지다.`
+    );
+  }
+
+  lines.push(
     `- 제품 참고 이미지 속 제품과 형태·비율·색상·재질·질감·마감 디테일이 오차 없이 정확히 일치해야 한다. 눈대중으로 비슷하게 그리는 것이 아니라, 그 사진을 보고 그대로 옮겨 그린다고 생각하고 재현한다.`,
-    preset.itemsDetail && `- 구성: ${preset.itemsDetail}`,
-    preset.fixedDimensions && `- 치수/사이즈 규칙: ${preset.fixedDimensions}`,
-    preset.materialDetails && `- 재질/디테일 규칙: ${preset.materialDetails}`,
-    `- 절대 다른 디자인이나 비슷한 다른 제품으로 대체하지 않는다. 색상, 다리 굵기와 형태, 시트 재질(가죽/패브릭 등), 마감을 임의로 바꾸지 않는다.`,
-  ].filter(Boolean).join("\n");
+    `- 제품의 **재질 질감을 사진 수준으로 살려라.** 패브릭이면 직조 결과 보풀, 가죽이면 표면 주름과 모공, 원목이면 나뭇결이 실제로 보여야 한다. 매끈한 단색 덩어리로 뭉개면 안 된다.`,
+    `- **박음질선, 스티치, 이음새, 조인트, 연결부, 나사, 마감 몰딩 같은 구조 디테일**을 생략하지 마라. 이런 부분이 제품의 정체성이다.`
+  );
+
+  if (preset.itemsDetail) lines.push(`- 구성: ${preset.itemsDetail}`);
+  if (preset.fixedDimensions) lines.push(`- 치수/사이즈 규칙: ${preset.fixedDimensions}`);
+  if (preset.materialDetails) lines.push(`- 재질/디테일 규칙: ${preset.materialDetails}`);
+
+  lines.push(
+    `- 절대 다른 디자인이나 비슷한 다른 제품으로 대체하지 않는다. 색상, 다리 굵기와 형태, 시트 재질(가죽/패브릭 등), 마감을 임의로 바꾸지 않는다.`
+  );
+
+  return lines.join("\n");
 }
 
 function buildImageRoleSection(productPhotoCount, hasAnchor) {
@@ -51,12 +93,13 @@ function buildImageRoleSection(productPhotoCount, hasAnchor) {
     ``,
     `- **1번 ~ ${productPhotoCount}번 = 제품 참고 이미지**`,
     `  이 ${productPhotoCount}장은 똑같은 하나의 제품 세트를 각도만 바꿔 찍은 것이다.`,
-    `  여기서는 제품의 **형태·비율·색상·재질·질감만** 가져온다.`,
+    `  여기서는 제품의 **형태·비율·색상·재질·질감·디테일만** 가져온다.`,
     `  이 사진들 속의 배경·벽·바닥·조명·소품은 **완전히 무시**한다. 결과물에 절대 반영하지 마라.`,
     ``,
     `- **${refIndex}번 = 배경 레퍼런스 이미지**`,
     `  이 이미지의 **분위기·톤·조명의 느낌만** 참고한다.`,
     `  이 사진 속 가구/제품/소품을 그대로 베끼지 마라. 아래 [장면 설계도]가 실제로 그릴 내용이다.`,
+    `  특히 이 사진에 의자·테이블 같은 가구가 있어도 **결과물에 추가하지 마라.**`,
   ];
 
   if (hasAnchor) {
@@ -69,15 +112,17 @@ function buildImageRoleSection(productPhotoCount, hasAnchor) {
       `  ${anchorIndex}번에 보이는 모든 요소를 **그대로 유지**한다.`,
       `  ${anchorIndex}번에서 보이던 소품이 이번 앵글에서도 보이는 위치라면 반드시 같은 모습으로 다시 그려야 한다.`,
       `  단, 카메라가 움직였으므로 그 요소들이 보이는 **각도와 원근은 이번 앵글에 맞게** 바뀌어야 한다.`,
-      `  ${anchorIndex}번을 그대로 복사하라는 뜻이 아니다 — 같은 방을 다른 위치에서 본 모습을 그려라.`
+      `  ${anchorIndex}번을 그대로 복사하라는 뜻이 아니다 — 같은 방을 다른 위치에서 본 모습을 그려라.`,
+      `  ${anchorIndex}번의 제품 개수와 배치도 그대로 유지한다. 개수를 바꾸지 마라.`
     );
   }
 
   return lines.join("\n");
 }
 
-function buildPrompt({ preset, angleLabel, sceneSpec, productPhotoCount, hasAnchor, isAnchorShot }) {
+function buildPrompt({ preset, angleLabel, sceneSpec, dossier, productPhotoCount, hasAnchor, isAnchorShot }) {
   const sceneText = renderSceneSpec(sceneSpec);
+  const dossierText = renderDossier(dossier);
 
   const consistencyNote = hasAnchor
     ? `이번 컷은 앞 컷과 **물리적으로 완전히 동일한 방**에서 카메라만 옮겨 찍은 것이다.\n방 구조와 소품은 하나도 바뀌지 않았고, 오직 카메라 위치와 각도만 달라졌다.`
@@ -86,25 +131,32 @@ function buildPrompt({ preset, angleLabel, sceneSpec, productPhotoCount, hasAnch
       : `[장면 설계도]에 적힌 공간을 그대로 구현한다.`;
 
   return `
+[최우선 규칙 1 — 사진다움]
+${PHOTO_REALISM}
+
+[최우선 규칙 2 — 제품 개수 (가장 자주 틀리는 부분)]
+${buildCountRules(preset, productPhotoCount)}
+
 [첨부된 참고 이미지 역할 구분 - 반드시 지킬 것]
 ${buildImageRoleSection(productPhotoCount, hasAnchor)}
 
-최종 결과물은 "[장면 설계도]의 공간 안에, 제품 참고 이미지와 똑같은 제품이 놓여 있는 사진"이어야 한다.
-
-[제품 개수 - 가장 자주 틀리는 부분이니 특히 주의]
-${buildCountRules(preset, productPhotoCount)}
+최종 결과물은 "[장면 설계도]의 공간 안에, 제품 참고 이미지와 똑같은 제품이 놓여 있는 실제 촬영 사진"이어야 한다.
 
 [제품 - 절대 변경 금지]
 ${buildFixedProductRules(preset)}
+${dossierText ? `\n[제품 사양서 - 사진을 정밀 분석해 확정한 구조다. 이대로 그려라]\n${dossierText}` : ""}
 
 [장면 설계도 - 이 공간을 그대로 구현한다]
 ${sceneText || "- 배경 레퍼런스 이미지의 분위기·톤·조명·건축 구조를 반영해 새 공간을 구성한다."}
 
-[소품 - 비워두지 마라]
+[소품 - 비워두지도, 반복하지도 마라]
 - 위 [장면 설계도]의 소품 목록은 **참고 예시가 아니라 실제로 그려야 할 목록**이다. 하나도 빠뜨리지 말고 전부 그려라.
 - 제품만 덩그러니 있고 주변이 텅 빈 이미지는 실패한 결과물이다. 실제 사람이 사는 공간처럼 채워라.
 - 근경(카메라 가까이), 중경, 원경에 모두 소품이 있어야 깊이감이 생긴다. 한 레이어라도 비면 안 된다.
-- 빈 벽면과 빈 바닥을 남기지 마라. 벽에는 액자/조명/선반을, 바닥에는 러그/화분/바스켓을 배치한다.
+- **같은 디자인의 물건을 여러 개 반복해서 배치하지 마라.** 특히 조명 기구를 똑같은 모양으로 여러 개 다는 것은 금지다. (식탁 위 펜던트처럼 원래 쌍으로 다는 것은 최대 2개까지만 허용하고, 그 경우에도 다른 곳에 같은 디자인을 또 쓰지 마라.)
+- 소품끼리 서로 다른 재질·크기·높이를 갖게 해서 실제 집처럼 보이게 한다.
+- **프레임 가장자리에 큰 물체가 어중간하게 잘린 채 놓이지 않게 하라.** 잘릴 거면 확실히 화면 밖으로 빼거나, 온전히 화면 안에 들어오게 배치한다. 어중간하게 걸치면 합성처럼 보인다.
+- 소품은 제품을 가리거나 제품 바로 앞을 막지 않는다.
 ${preset.propNotes ? `- 반드시 포함할 소품: ${preset.propNotes}` : ""}
 ${preset.moodStyle ? `- 전체 분위기: ${preset.moodStyle}` : ""}
 ${preset.extraNotes ? `- 추가 참고사항: ${preset.extraNotes}` : ""}
