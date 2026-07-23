@@ -101,7 +101,7 @@ ${preset.criticalDetails ? `- **사용자가 특히 중요하다고 지정한 �
 """${specText || "(없음)"}"""`.trim();
 }
 
-async function buildProductDossier({ preset, productPhotos, detailImages = [], specText }) {
+async function buildProductDossier({ preset, productPhotos, detailImages = [], specText, signal }) {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
   const toContent = (img) => ({
@@ -126,7 +126,7 @@ async function buildProductDossier({ preset, productPhotos, detailImages = [], s
       },
     ],
     response_format: { type: "json_schema", json_schema: DOSSIER_SCHEMA },
-  });
+  }, { signal });
 
   return JSON.parse(completion.choices[0].message.content);
 }

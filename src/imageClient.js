@@ -46,7 +46,7 @@ async function cropToRatio(buffer, aspectRatio) {
 }
 
 // 제품 사진들 + 레퍼런스 사진을 함께 참고 이미지로 넣어 새 앵글의 컷을 만든다.
-async function editImage({ prompt, aspectRatio, buffers }) {
+async function editImage({ prompt, aspectRatio, buffers, signal }) {
   const client = getClient();
   const config = RATIO_CONFIG[aspectRatio] || RATIO_CONFIG["9:16"];
 
@@ -64,7 +64,7 @@ async function editImage({ prompt, aspectRatio, buffers }) {
     // 기본값 "low"에서는 제품을 "비슷하게 다시 그리는" 쪽으로 기울어 디테일이 뭉개진다.
     // SDK 4.x 타입 정의에는 없지만 body가 그대로 multipart로 전달되므로 동작한다.
     input_fidelity: "high",
-  });
+  }, { signal });
 
   const rawBuffer = Buffer.from(result.data[0].b64_json, "base64");
   return cropToRatio(rawBuffer, aspectRatio);

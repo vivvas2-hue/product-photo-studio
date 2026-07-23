@@ -82,7 +82,7 @@ ${preset.extraNotes ? `- 추가 참고사항: ${preset.extraNotes}` : ""}`.trim(
 
 // 레퍼런스 사진을 보고 장면 설계도를 1회 생성한다. 실패해도 생성 자체는 계속되어야 하므로
 // 호출부에서 null 처리할 수 있게 예외를 그대로 던진다.
-async function buildSceneSpec(preset, referencePhoto) {
+async function buildSceneSpec(preset, referencePhoto, signal) {
   const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
   const completion = await client.chat.completions.create({
@@ -102,7 +102,7 @@ async function buildSceneSpec(preset, referencePhoto) {
       },
     ],
     response_format: { type: "json_schema", json_schema: SCENE_SCHEMA },
-  });
+  }, { signal });
 
   return JSON.parse(completion.choices[0].message.content);
 }
