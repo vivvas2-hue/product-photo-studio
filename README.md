@@ -14,6 +14,10 @@
 
 ## 2. 로컬 실행
 
+서버 코드(`server.js`, `src/`)는 순수 Node.js라 macOS/윈도우 모두 수정 없이 동일하게 동작합니다. 실행 방법만 OS별로 다릅니다.
+
+**macOS**
+
 ```bash
 cd ~/product-photo-studio
 cp .env.example .env
@@ -23,21 +27,49 @@ npm install
 npm start
 ```
 
+**윈도우** (PowerShell)
+
+```powershell
+cd $HOME\product-photo-studio
+Copy-Item .env.example .env
+notepad .env   # OPENAI_API_KEY=sk-... 를 채워넣고 저장
+
+npm install
+npm start
+```
+
 브라우저에서 http://localhost:3000 접속.
 
 ## 2-1. 더블클릭으로 실행하기 (매번 터미널 명령 없이)
 
-프로젝트 폴더 안에 두 가지 실행 파일이 있습니다. 최초 1회 `.env`에 API 키를 넣은 뒤에는 이 파일들만 더블클릭하면 됩니다.
+최초 1회 `.env`에 API 키를 넣은 뒤에는 아래 파일만 더블클릭하면 됩니다. 어느 것이든 서버가 이미 켜져 있으면 새로 켜지 않고 브라우저만 다시 엽니다.
+
+**macOS**
 
 - **`제품사진스튜디오.app`** — Finder에서 더블클릭하면 터미널 창 없이 조용히 서버를 켜고 기본 브라우저로 바로 접속합니다. (Finder에서 처음 열 때 "확인되지 않은 개발자" 경고가 뜨면 아이콘 우클릭 → 열기)
 - **`제품사진스튜디오 실행.command`** — 터미널 창을 띄운 채 실행 로그를 보면서 켜고 싶을 때 사용합니다.
 
-두 파일 모두 서버가 이미 켜져 있으면 새로 켜지 않고 브라우저만 다시 엽니다. `제품사진스튜디오.app`은 빌드 산출물이라 git에는 올라가지 않습니다(`scripts/launcher.applescript`가 원본). 다른 컴퓨터에서 다시 만들려면:
+`제품사진스튜디오.app`은 빌드 산출물이라 git에는 올라가지 않습니다(`scripts/launcher.applescript`가 원본). 다른 맥에서 다시 만들려면:
 
 ```bash
 cd ~/product-photo-studio
 osacompile -o "제품사진스튜디오.app" scripts/launcher.applescript
 ```
+
+**윈도우**
+
+- **`제품사진스튜디오.vbs`** — 더블클릭하면 검은 창 없이 조용히 서버를 켜고 기본 브라우저로 바로 접속합니다. (맥의 `.app`에 해당)
+- **`제품사진스튜디오 실행.bat`** — 명령 프롬프트 창을 띄운 채 실행 로그를 보면서 켜고 싶을 때 사용합니다. (맥의 `.command`에 해당)
+
+둘 다 `scripts/start.ps1`을 호출하며, 빌드 과정 없이 git에 그대로 포함되어 있습니다. `start.ps1`은 다음을 자동 처리합니다:
+
+1. `.env`가 없으면 `.env.example`로 만들어주고 메모장을 띄운 뒤 종료 (키를 채우고 다시 실행)
+2. `node_modules`가 없으면 `npm install` 자동 실행
+3. `.env`의 `PORT` 값을 읽어 해당 포트가 이미 열려 있는지 확인
+4. 서버를 숨김 실행하고, 포트가 실제로 열릴 때까지 최대 30초 대기한 뒤 브라우저 열기
+5. 실패 시 팝업으로 원인과 로그 위치(`scripts/server.log`) 안내
+
+> Node.js가 설치되어 있지 않으면 안내 팝업이 뜹니다. https://nodejs.org 에서 LTS 버전을 설치하세요.
 
 ## 3. 사용 방법 (섹션별)
 
@@ -67,10 +99,40 @@ osacompile -o "제품사진스튜디오.app" scripts/launcher.applescript
 ## 5. 코드(대화 반영본) 자동 백업 — 사진은 백업하지 않음
 
 - `outputs/`(생성된 사진), `uploads/`, `.env`는 `.gitignore`에 포함되어 있어 **자동 백업 대상이 아닙니다.** 필요한 사진은 직접 골라서 따로 보관하세요.
-- `scripts/backup.sh`가 프로젝트 코드 변경사항만 감지해 커밋/푸시합니다.
-- macOS `launchd`로 1시간마다 자동 실행되도록 등록되어 있습니다 (`~/Library/LaunchAgents/com.jiwon.product-photo-studio.backup.plist`).
+- 백업 스크립트는 프로젝트 코드 변경사항만 감지해 커밋/푸시하며, 변경이 없으면 아무것도 하지 않습니다.
+
+**macOS** — `scripts/backup.sh`
+
+- `launchd`로 1시간마다 자동 실행되도록 등록되어 있습니다 (`~/Library/LaunchAgents/com.jiwon.product-photo-studio.backup.plist`).
 - 수동 실행: `bash scripts/backup.sh`
 - 백업 로그 확인: `cat ~/product-photo-studio/scripts/backup.log`
+
+**윈도우** — `scripts/backup.ps1`
+
+- 작업 스케줄러에 `ProductPhotoStudioBackup` 작업으로 1시간마다 실행되도록 등록되어 있습니다.
+- 수동 실행: `powershell -ExecutionPolicy Bypass -File scripts\backup.ps1`
+- 백업 로그 확인: `Get-Content scripts\backup.log -Tail 20`
+- 등록 상태 확인: `Get-ScheduledTask ProductPhotoStudioBackup`
+- 즉시 한 번 실행: `Start-ScheduledTask ProductPhotoStudioBackup`
+- 등록 해제: `Unregister-ScheduledTask ProductPhotoStudioBackup -Confirm:$false`
+
+다른 윈도우 PC에서 새로 등록하려면 (PowerShell):
+
+```powershell
+$Script = "$HOME\product-photo-studio\scripts\backup.ps1"
+$Action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Script`"" `
+    -WorkingDirectory (Split-Path -Parent (Split-Path -Parent $Script))
+$Trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) `
+    -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+$Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+$Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
+Register-ScheduledTask -TaskName 'ProductPhotoStudioBackup' -Action $Action -Trigger $Trigger `
+    -Settings $Settings -Principal $Principal -Description '제품사진스튜디오 코드 자동 백업 (1시간마다)'
+```
+
+> `-RepetitionDuration`에 `[TimeSpan]::MaxValue`를 넣으면 "값이 범위를 벗어남" 오류가 납니다. 위처럼 충분히 긴 유한 기간(3650일)을 쓰세요.
 
 ## 6. 폴더 구조 (섹션별로 나뉘어 있어 수정이 쉬움)
 
@@ -86,9 +148,19 @@ src/jobStore.js           생성 작업 진행상황 저장(메모리)
 data/presets.json         저장된 제품 프리셋 목록
 public/index.html         화면 섹션 구성
 public/js/*.js            섹션별 프론트엔드 로직 (파일당 한 섹션)
+
+[macOS 전용]
 scripts/backup.sh         깃허브 자동 백업 스크립트
 scripts/start.sh          더블클릭 실행 파일들이 공통으로 호출하는 서버 기동 스크립트
 scripts/launcher.applescript  제품사진스튜디오.app의 원본 소스 (osacompile로 빌드)
 제품사진스튜디오 실행.command  터미널에서 로그 보면서 실행할 때 더블클릭
 제품사진스튜디오.app       조용히 백그라운드로 실행할 때 더블클릭 (git에는 미포함, 위 소스로 재생성)
+
+[윈도우 전용]
+scripts/backup.ps1        깃허브 자동 백업 스크립트 (backup.sh와 동일 역할)
+scripts/start.ps1         더블클릭 실행 파일들이 공통으로 호출하는 서버 기동 스크립트 (start.sh와 동일 역할)
+제품사진스튜디오 실행.bat  명령 프롬프트 창에서 로그 보면서 실행할 때 더블클릭
+제품사진스튜디오.vbs      조용히 백그라운드로 실행할 때 더블클릭
 ```
+
+> **`.ps1` 파일을 수정할 때 주의** — Windows PowerShell 5.1은 BOM이 없는 파일을 시스템 ANSI 코드페이지로 읽기 때문에, UTF-8 BOM 없이 저장하면 스크립트 안의 한글이 깨집니다. 메모장/VS Code에서 "UTF-8 with BOM"으로 저장하세요.
