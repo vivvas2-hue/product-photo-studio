@@ -63,6 +63,10 @@
       <label class="span2">구성/개수 디테일
         <textarea id="f_itemsDetail" rows="2" placeholder="예: 6인용 식탁 세트 (식탁 1개 + 의자 6개)"></textarea>
       </label>
+      <label class="span2">정확한 개수 (결과물에 그려질 총 개수)
+        <input id="f_itemCounts" placeholder="예: 식탁 1개, 의자 6개" />
+        <span class="hint">사진을 여러 장 올려도 개수는 합산되지 않습니다. 여기 적은 개수가 결과물의 개수입니다.</span>
+      </label>
       <label class="span2">치수/사이즈 규칙 (절대 변경 금지)
         <textarea id="f_fixedDimensions" rows="2" placeholder="예: 식탁 가로(폭) 1800mm, 사이즈 축소 금지"></textarea>
       </label>
@@ -74,6 +78,17 @@
       </label>
       <label class="span2">배경/분위기 스타일
         <textarea id="f_moodStyle" rows="2" placeholder="예: 미드톤 신축 아파트, 미니멀리즘, 식물 없음"></textarea>
+      </label>
+      <label>소품 연출 강도
+        <select id="f_propDensity">
+          <option value="minimal">미니멀 (소품 4~6개)</option>
+          <option value="normal">보통 (소품 10~14개)</option>
+          <option value="rich" selected>풍성 (소품 18~24개)</option>
+          <option value="veryRich">매우 풍성 (소품 28~36개)</option>
+        </select>
+      </label>
+      <label>반드시 넣을 소품 (선택)
+        <input id="f_propNotes" placeholder="예: 큰 관엽식물, 아치형 플로어램프, 러그" />
       </label>
       <label class="span2">추가 참고사항
         <textarea id="f_extraNotes" rows="2" placeholder="예: 공간 부족 시 배경 확장, 제품 크기는 축소 금지"></textarea>

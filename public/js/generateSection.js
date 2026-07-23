@@ -1,15 +1,27 @@
 // 섹션 4: 생성 실행 + 진행 상황 폴링
 let pollTimer = null;
 
-function renderProgress(shots) {
+function renderProgress(shots, job = {}) {
   const wrap = el("progressList");
   wrap.innerHTML = "";
+
+  // 1번 컷(기준 컷)을 먼저 만들고 그 결과를 나머지 컷에 물려주기 때문에,
+  // 지금 어느 단계인지 보여주지 않으면 "왜 1장만 돌아가지?"로 보인다.
+  if (job.phase) {
+    const phase = document.createElement("div");
+    phase.className = "progress-item";
+    const propInfo = job.propCount ? ` · 소품 ${job.propCount}개 확정` : "";
+    phase.innerHTML = `<span>진행 단계</span><span class="status running">${job.phase}${propInfo}</span>`;
+    wrap.appendChild(phase);
+  }
+
   shots.forEach((shot, i) => {
     const row = document.createElement("div");
     row.className = "progress-item";
     const labelMap = { pending: "대기", running: "생성 중...", done: "완료", error: "실패" };
     const errorHint = shot.status === "error" && shot.error ? ` title="${shot.error.replace(/"/g, "'")}"` : "";
-    row.innerHTML = `<span>${i + 1}. ${shot.angle}</span><span class="status ${shot.status}"${errorHint}>${labelMap[shot.status]}${shot.status === "error" ? " (마우스 올려서 원인 확인)" : ""}</span>`;
+    const roleTag = i === 0 ? '<span class="tag">기준 컷</span>' : "";
+    row.innerHTML = `<span>${roleTag}${i + 1}. ${shot.angle}</span><span class="status ${shot.status}"${errorHint}>${labelMap[shot.status]}${shot.status === "error" ? " (마우스 올려서 원인 확인)" : ""}</span>`;
     wrap.appendChild(row);
   });
 }
@@ -18,7 +30,7 @@ async function pollJob(jobId, aspectRatio) {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
     const job = await Api.getJobStatus(jobId);
-    renderProgress(job.shots);
+    renderProgress(job.shots, job);
     renderGallery(job.shots, aspectRatio); // 완료된 사진은 전체를 기다리지 않고 바로바로 갤러리에 표시
     if (job.status === "done" || job.status === "error") {
       clearInterval(pollTimer);

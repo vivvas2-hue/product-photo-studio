@@ -13,10 +13,13 @@ function collectPresetFromForm() {
     name: el("f_name").value.trim(),
     productType: el("f_productType").value.trim(),
     itemsDetail: el("f_itemsDetail").value.trim(),
+    itemCounts: el("f_itemCounts").value.trim(),
     fixedDimensions: el("f_fixedDimensions").value.trim(),
     materialDetails: el("f_materialDetails").value.trim(),
     quantityConstraints: el("f_quantityConstraints").value.trim(),
     moodStyle: el("f_moodStyle").value.trim(),
+    propDensity: el("f_propDensity").value,
+    propNotes: el("f_propNotes").value.trim(),
     extraNotes: el("f_extraNotes").value.trim(),
     aspectRatio: el("f_aspectRatio").value,
     angles: [...AppState.angles],
@@ -28,10 +31,13 @@ function fillForm(preset) {
   el("f_name").value = preset.name || "";
   el("f_productType").value = preset.productType || "";
   el("f_itemsDetail").value = preset.itemsDetail || "";
+  el("f_itemCounts").value = preset.itemCounts || "";
   el("f_fixedDimensions").value = preset.fixedDimensions || "";
   el("f_materialDetails").value = preset.materialDetails || "";
   el("f_quantityConstraints").value = preset.quantityConstraints || "";
   el("f_moodStyle").value = preset.moodStyle || "";
+  el("f_propDensity").value = preset.propDensity || "rich";
+  el("f_propNotes").value = preset.propNotes || "";
   el("f_extraNotes").value = preset.extraNotes || "";
   el("f_aspectRatio").value = preset.aspectRatio || "9:16";
   AppState.angles = preset.angles ? [...preset.angles] : [];
@@ -43,6 +49,7 @@ function fillForm(preset) {
 function applyAnalyzedFields(fields) {
   if (fields.productType) el("f_productType").value = fields.productType;
   if (fields.itemsDetail) el("f_itemsDetail").value = fields.itemsDetail;
+  if (fields.itemCounts) el("f_itemCounts").value = fields.itemCounts;
   if (fields.materialDetails) el("f_materialDetails").value = fields.materialDetails;
   if (fields.quantityConstraints) el("f_quantityConstraints").value = fields.quantityConstraints;
   if (fields.moodStyle) el("f_moodStyle").value = fields.moodStyle;
@@ -54,10 +61,13 @@ function clearForm() {
     name: "",
     productType: "",
     itemsDetail: "",
+    itemCounts: "",
     fixedDimensions: "",
     materialDetails: "",
     quantityConstraints: "",
     moodStyle: "",
+    propDensity: "rich",
+    propNotes: "",
     extraNotes: "",
     aspectRatio: "9:16",
     angles: [

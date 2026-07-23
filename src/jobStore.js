@@ -32,4 +32,11 @@ function setJobStatus(id, status, error = null) {
   if (error) job.error = error;
 }
 
-module.exports = { createJob, getJob, updateShot, setJobStatus };
+// 진행 단계(장면 설계도 작성 -> 기준 컷 -> 나머지 컷)를 화면에 보여주기 위한 부가 정보
+function setJobMeta(id, patch) {
+  const job = jobs.get(id);
+  if (!job) return;
+  Object.assign(job, patch);
+}
+
+module.exports = { createJob, getJob, updateShot, setJobStatus, setJobMeta };
