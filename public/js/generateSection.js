@@ -14,12 +14,12 @@ function renderProgress(shots) {
   });
 }
 
-async function pollJob(jobId) {
+async function pollJob(jobId, aspectRatio) {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
     const job = await Api.getJobStatus(jobId);
     renderProgress(job.shots);
-    renderGallery(job.shots); // 완료된 사진은 전체를 기다리지 않고 바로바로 갤러리에 표시
+    renderGallery(job.shots, aspectRatio); // 완료된 사진은 전체를 기다리지 않고 바로바로 갤러리에 표시
     if (job.status === "done" || job.status === "error") {
       clearInterval(pollTimer);
       el("generateBtn").disabled = false;
@@ -47,7 +47,7 @@ function initGenerateSection() {
     try {
       const { jobId } = await Api.startGenerate(formData);
       renderProgress(AppState.angles.map((angle) => ({ angle, status: "pending" })));
-      pollJob(jobId);
+      pollJob(jobId, preset.aspectRatio);
     } catch (err) {
       toast(err.message, "error");
       el("generateBtn").disabled = false;

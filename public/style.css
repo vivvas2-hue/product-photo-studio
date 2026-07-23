@@ -259,7 +259,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow
 }
 .preview-grid img, .gallery-grid img {
   width: 100%;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 4 / 5; /* 갤러리는 실제 생성 비율로 JS에서 개별 지정됨 */
   object-fit: cover;
   border-radius: 14px;
   border: 1.5px solid var(--border);
