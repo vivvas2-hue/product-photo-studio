@@ -20,6 +20,7 @@ const {
   updateShot,
   setJobStatus,
   setJobMeta,
+  cancelJob,
   isCancelled,
   getSignal,
 } = require("../jobStore");
@@ -273,10 +274,20 @@ function finishJob(jobId) {
   setJobStatus(jobId, allFailed ? "error" : hasError ? "error" : "done");
 }
 
+// 응답에는 이미지 버퍼(assets)와 AbortController가 절대 섞이면 안 되므로 공개용 형태로 내보낸다.
 router.get("/generate/:jobId/status", (req, res) => {
-  const job = getJob(req.params.jobId);
+  const job = getJobPublic(req.params.jobId);
   if (!job) return res.status(404).json({ error: "job not found" });
   res.json(job);
+});
+
+// 중단: 플래그만 세우면 이미 떠 있는 이미지 생성(30~60초)이 끝날 때까지 안 멈추므로
+// jobStore가 진행 중인 OpenAI 요청까지 abort한다.
+router.post("/generate/:jobId/cancel", (req, res) => {
+  if (!cancelJob(req.params.jobId)) {
+    return res.status(404).json({ error: "job not found" });
+  }
+  res.json({ ok: true });
 });
 
 module.exports = router;

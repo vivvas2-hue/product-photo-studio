@@ -147,7 +147,10 @@
   <!-- 4. 생성 실행 -->
   <section class="card accent-sky" id="section-generate">
     <h2><span class="step-chip">4</span> 생성 <span class="step-emoji">🚀</span></h2>
-    <button id="generateBtn" type="button" class="primary">✨ 전체 앵글 동시 생성 시작</button>
+    <div class="generate-row">
+      <button id="generateBtn" type="button" class="primary">✨ 전체 앵글 동시 생성 시작</button>
+      <button id="cancelBtn" type="button" class="danger" hidden>■ 생성 중단</button>
+    </div>
     <div id="progressList" class="progress-list"></div>
   </section>
 

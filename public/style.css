@@ -289,6 +289,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow
   pointer-events: none;
 }
 
+/* 생성 버튼 + 중단 버튼. 중단은 생성 중에만 나타난다. */
+.generate-row { display: flex; gap: 10px; align-items: stretch; }
+.generate-row #generateBtn { flex: 1; }
+.generate-row #cancelBtn { flex: 0 0 auto; white-space: nowrap; }
+
 .progress-list { margin-top: 14px; display: flex; flex-direction: column; gap: 7px; }
 .progress-item {
   display: flex;
@@ -310,6 +315,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow
 .progress-item .status.running { color: #6a5ce0; background: #ece7ff; animation: pulse 1.4s ease-in-out infinite; }
 .progress-item .status.done { color: #1f9d6f; background: #d9f7ea; }
 .progress-item .status.error { color: #d64d72; background: #ffe1e8; cursor: help; }
+.progress-item .status.cancelled { color: #8a8699; background: #eeecf7; }
 
 @keyframes pulse {
   0%, 100% { opacity: 1; }

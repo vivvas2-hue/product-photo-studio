@@ -32,6 +32,14 @@ const Api = {
     const r = await fetch(`/api/generate/${jobId}/status`);
     return r.json();
   },
+  async cancelJob(jobId) {
+    const r = await fetch(`/api/generate/${jobId}/cancel`, { method: "POST" });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({ error: "중단 요청 실패" }));
+      throw new Error(err.error || "중단 요청 실패");
+    }
+    return r.json();
+  },
   async analyzeProduct(formData) {
     const r = await fetch("/api/analyze-product", { method: "POST", body: formData });
     if (!r.ok) {
