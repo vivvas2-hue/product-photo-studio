@@ -10,10 +10,19 @@ const { editImage } = require("../imageClient");
 const {
   analyzeProductShot,
   cutoutProduct,
-  generateEmptyRoom,
-  composeShot,
+  extractPalette,
+  inpaintBackground,
 } = require("../compositeStudio");
-const { createJob, getJob, updateShot, setJobStatus, setJobMeta } = require("../jobStore");
+const {
+  createJob,
+  getJob,
+  getJobPublic,
+  updateShot,
+  setJobStatus,
+  setJobMeta,
+  isCancelled,
+  getSignal,
+} = require("../jobStore");
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -89,7 +98,7 @@ function saveShot(jobDir, jobId, index, buffer) {
 async function prepareScene(jobId, preset, referencePhoto) {
   setJobMeta(jobId, { phase: "장면 설계도 작성 중" });
   try {
-    const spec = await buildSceneSpec(preset, referencePhoto);
+    const spec = await buildSceneSpec(preset, referencePhoto, getSignal(jobId));
     setJobMeta(jobId, { propCount: spec.props.length });
     return spec;
   } catch (err) {
@@ -100,17 +109,28 @@ async function prepareScene(jobId, preset, referencePhoto) {
 }
 
 // ────────────────────────────────────────────────────────────
-// 합성 모드: 제품은 실제 사진에서 누끼로 따서 픽셀을 그대로 쓰고, AI는 배경만 만든다.
-// 이음새/박음질/질감이 원본 그대로 유지되고 제품 개수도 늘어나지 않는다.
+// 합성 모드: 원본 사진을 그대로 넣고 제품 실루엣을 마스크로 잠근 뒤 배경만 인페인팅한다.
+// 제품 픽셀이 보존되므로 이음새/박음질/질감이 원본 그대로이고, 모델이 제품을 보면서
+// 그 주위를 그리므로 원근·스케일도 자동으로 맞는다 (compositeStudio.js 헤더 주석 참고).
 // ────────────────────────────────────────────────────────────
 async function runCompositeJob(jobId, jobDir, preset, labels, productPhotos, referencePhoto) {
   setJobStatus(jobId, "running");
+  const signal = getSignal(jobId);
   const sceneSpec = await prepareScene(jobId, preset, referencePhoto);
+
+  // 색감은 말로 지시하면 매번 어긋나므로 레퍼런스 픽셀에서 직접 뽑아 프롬프트에 박는다.
+  let palette = null;
+  try {
+    palette = await extractPalette(referencePhoto);
+  } catch (err) {
+    console.error("[composite] palette failed:", err.message);
+  }
 
   // 누끼는 로컬 연산이라 빠르다. 먼저 전부 따놓는다.
   setJobMeta(jobId, { phase: "제품 누끼 따는 중" });
   const cutouts = [];
   for (let i = 0; i < productPhotos.length; i++) {
+    if (isCancelled(jobId)) return;
     try {
       cutouts[i] = await cutoutProduct(productPhotos[i]);
     } catch (err) {
@@ -120,62 +140,58 @@ async function runCompositeJob(jobId, jobDir, preset, labels, productPhotos, ref
     }
   }
 
-  // 사진마다 카메라 높이·광원이 다르므로 배경도 그에 맞춰 만들어야 합성이 자연스럽다.
+  // 인페인팅이라 원근은 자동으로 맞지만, 조명은 제품에 이미 찍혀 있는 것을 배경이 따라가야 한다.
   setJobMeta(jobId, { phase: "촬영 조건 분석 중" });
   const shots = await Promise.all(
     productPhotos.map(async (p, i) => {
       if (!cutouts[i]) return null;
       try {
-        return await analyzeProductShot(p);
+        return await analyzeProductShot(p, signal);
       } catch (err) {
         console.error(`[composite] shot analysis ${i} failed:`, err.message);
-        // 분석 실패해도 기본값으로 진행
+        // 분석 실패해도 기본값으로 진행 (프롬프트가 쓰는 필드는 모두 채워야 한다)
         return {
           cameraHeight: "선 눈높이",
-          horizonRatio: 0.45,
           lightDirection: "왼쪽에서",
           lightQuality: "부드러운 확산광",
+          shadowDescription: "제품 아래에 짧고 부드러운 접지 그림자",
           productDescription: "",
         };
       }
     })
   );
 
-  // 첫 컷의 방을 먼저 만들고, 나머지는 그 방을 참고 이미지로 물려서 같은 공간을 유지한다.
+  // 첫 컷을 앵커로 삼아 나머지 컷에 참고 이미지로 물려서 같은 방을 유지한다.
   let anchorRoom = null;
   const firstIdx = cutouts.findIndex((c) => c);
 
   for (let i = 0; i < productPhotos.length; i++) {
     if (!cutouts[i]) continue;
+    if (isCancelled(jobId)) return;
     updateShot(jobId, i, { status: "running" });
     setJobMeta(jobId, {
       phase: i === firstIdx ? "기준 배경 생성 중" : `배경 생성 중 (${i + 1}/${productPhotos.length})`,
     });
 
     try {
-      const room = await generateEmptyRoom({
+      const composed = await inpaintBackground({
+        photo: productPhotos[i],
+        cutoutRgba: cutouts[i],
         preset,
         sceneSpec,
         shot: shots[i],
-        referencePhoto,
-        aspectRatio: preset.aspectRatio,
+        palette,
         anchorRoom,
-      });
-      if (!anchorRoom) anchorRoom = room;
-
-      const composed = await composeShot({
-        background: room,
-        cutout: cutouts[i],
         aspectRatio: preset.aspectRatio,
-        shot: shots[i],
-        placement: {
-          widthRatio: Number(preset.productScale) || 0.86,
-          bottomRatio: Number(preset.productBaseline) || 0.88,
-        },
+        signal,
       });
+
+      // 앵커는 완성된 컷 자체다. 그 안에 이미 방이 다 들어 있다.
+      if (!anchorRoom) anchorRoom = composed;
 
       saveShot(jobDir, jobId, i, composed);
     } catch (err) {
+      if (isCancelled(jobId)) return;
       console.error(`[composite] shot ${i} failed:`, err.message);
       updateShot(jobId, i, { status: "error", error: err.message });
     }
@@ -189,12 +205,13 @@ async function runCompositeJob(jobId, jobDir, preset, labels, productPhotos, ref
 // ────────────────────────────────────────────────────────────
 async function runAiJob(jobId, jobDir, preset, angles, productPhotos, referencePhoto) {
   setJobStatus(jobId, "running");
+  const signal = getSignal(jobId);
 
   // 제품 사양서: 이음새/박음질 같은 구조 디테일을 글로 확정해 매 컷에 투입한다.
   setJobMeta(jobId, { phase: "제품 사양서 작성 중" });
   let dossier = null;
   try {
-    dossier = await buildProductDossier({ preset, productPhotos, specText: preset.specText });
+    dossier = await buildProductDossier({ preset, productPhotos, specText: preset.specText, signal });
     setJobMeta(jobId, { dossierReady: true });
   } catch (err) {
     console.error("[generate] dossier failed:", err.message);
@@ -204,6 +221,7 @@ async function runAiJob(jobId, jobDir, preset, angles, productPhotos, referenceP
   const sceneSpec = await prepareScene(jobId, preset, referencePhoto);
 
   const renderShot = async (index, angle, anchor) => {
+    if (isCancelled(jobId)) return null;
     updateShot(jobId, index, { status: "running" });
     try {
       const prompt = buildPrompt({
@@ -219,10 +237,11 @@ async function runAiJob(jobId, jobDir, preset, angles, productPhotos, referenceP
       const buffers = [...productPhotos, referencePhoto];
       if (anchor) buffers.push(anchor);
 
-      const result = await editImage({ prompt, aspectRatio: preset.aspectRatio, buffers });
+      const result = await editImage({ prompt, aspectRatio: preset.aspectRatio, buffers, signal });
       saveShot(jobDir, jobId, index, result);
       return result;
     } catch (err) {
+      if (isCancelled(jobId)) return null;
       console.error(`[generate] angle ${index} failed:`, err.message);
       updateShot(jobId, index, { status: "error", error: err.message });
       return null;
@@ -247,6 +266,7 @@ async function runAiJob(jobId, jobDir, preset, angles, productPhotos, referenceP
 
 function finishJob(jobId) {
   const job = getJob(jobId);
+  if (!job || job.cancelled) return; // 중단된 작업의 상태를 done/error로 덮어쓰지 않는다
   const hasError = job.shots.some((s) => s.status === "error");
   const allFailed = job.shots.every((s) => s.status === "error");
   setJobMeta(jobId, { phase: null });

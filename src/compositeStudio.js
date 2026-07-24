@@ -214,10 +214,13 @@ async function buildInpaintInputs({ photo, cutoutRgba, aspectRatio }) {
     .linear(2.2, 0) // 흐려진 경계를 다시 단단하게 (넓어진 상태로)
     .toBuffer();
 
+  // sharp의 create는 3~4채널만 허용한다(1채널은 예외를 던진다).
+  // 그래서 검은 3채널 캔버스에 실루엣을 얹은 뒤 한 채널만 뽑아 1채널 raw로 쓴다.
   const maskAlphaFull = await sharp({
-    create: { width: W, height: H, channels: 1, background: { r: 0 } },
+    create: { width: W, height: H, channels: 3, background: { r: 0, g: 0, b: 0 } },
   })
     .composite([{ input: alphaGrown, left, top }])
+    .extractChannel(0)
     .raw()
     .toBuffer();
 
